@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - Apply Claims</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - Apply Claims</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <!-- STEP 1: Month/Year & Bank Verification Card -->
+        <div class="card" id="step1Card">
+            <div class="info-grid-2">
+                <div>
+                    <div class="info-row">
+                        <span class="info-label">Name :</span>
+                        <span class="info-value" id="s1Name">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">GDD :</span>
+                        <span class="info-value" id="s1Gdd">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Immediate Superior :</span>
+                        <span class="info-value" id="s1Superior">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Approval Manager :</span>
+                        <span class="info-value" id="s1Manager">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Basic Salary :</span>
+                        <span class="info-value" id="s1Salary">0.00</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">P&amp;L :</span>
+                        <span class="info-value" id="s1Pl">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Claims for the Month of:</span>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <select id="s1Month"></select>
+                            <select id="s1Year"></select>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Status :</span>
+                        <span class="status-text-new" id="s1Status">New</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="step-notes-box" style="margin-bottom: 14px;">
+                        <div class="notes-title">Note :</div>
+                        <p>Step 1: To enter a new claim, select the claim month and year, then click on the "Yes" button. Click "No" button to exit.</p>
+                        <p>**If the Bank Name and Bank Account Number fields are not populated, please fill in the details first, then click "Yes" to proceed with creating a new claim.</p>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Start Period :</span>
+                        <span class="info-value" id="s1StartPeriod">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">End Period :</span>
+                        <span class="info-value" id="s1EndPeriod">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Bank Name :</span>
+                        <input type="text" id="s1BankName" placeholder="Enter Bank Name" style="max-width: 260px; width: 100%; font-weight: 600;">
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Bank Account Number :</span>
+                        <input type="text" id="s1BankAccount" placeholder="Enter Bank Account Number" style="max-width: 260px; width: 100%; font-weight: 600;">
+                    </div>
+                </div>
+            </div>
+
+            <div class="confirm-prompt-row">
+                <span>Do you want to enter new claims?</span>
+                <button type="button" class="btn btn-primary" id="btnStep1Yes" style="min-width: 72px;">Yes</button>
+                <button type="button" class="btn btn-secondary" id="btnStep1No" style="min-width: 72px;">No</button>
+            </div>
+        </div>
+
+        <!-- STEP 1 Empty Bottom Placeholder Card (matches screenshot) -->
+        <div class="card" id="step1PlaceholderCard" style="min-height: 180px;"></div>
+
+        <!-- STEP 2: Claim Header + Tabs (hidden until Yes or editing existing claim) -->
+        <div class="card" id="step2HeaderCard" style="display: none;">
+            <div class="info-grid-2">
+                <div>
+                    <div class="info-row">
+                        <span class="info-label">Name :</span>
+                        <span class="info-value" id="s2Name">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Claims ID :</span>
+                        <span class="info-value" id="s2ClaimNo">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Immediate Superior :</span>
+                        <span class="info-value" id="s2Superior">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Approval Manager :</span>
+                        <span class="info-value" id="s2Manager">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Claims for the Month of :</span>
+                        <span class="info-value" id="s2MonthYear">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Status :</span>
+                        <span class="status-text-new" id="s2Status">New</span>
+                    </div>
+                </div>
+
+                <div class="step-notes-box">
+                    <div class="notes-title">Notes :</div>
+                    <p>Step 2: Click on each tab that you wish to claim.</p>
+                    <p>Step 3: Go to "To Approve/ Print" tab, click on the "Send for Approval/Print" button. Once you click on the button, system will pop up a screen for you to print.</p>
+                    <p>Step 4: Submit your printed form and attached with your supporting documents to your Secretary/ Manager. <strong><em>(Tips : All reimbursable claims must be supported with official receipt. If you forgot to print out the claim, you may go to My Claim Profile to Print.)</em></strong></p>
+                    <p>Step 5: Click "Exit" to return to Main Menu.</p>
+                </div>
+            </div>
+
+            <div class="claim-tabs-bar" id="claimTabsBar">
+                <button type="button" class="claim-tab-btn active" data-tab="reimbursement">Reimbursement Claims</button>
+                <button type="button" class="claim-tab-btn" data-tab="daily">Daily Claims</button>
+                <button type="button" class="claim-tab-btn" data-tab="overtime">Overtime Claims</button>
+                <button type="button" class="claim-tab-btn" data-tab="mileage">Mileage Claims</button>
+                <button type="button" class="claim-tab-btn" data-tab="traveling">Traveling Claims</button>
+                <button type="button" class="claim-tab-btn" data-tab="standby">Standby Allowance</button>
+                <button type="button" class="claim-tab-btn" data-tab="summary">To Approve/Print</button>
+                <button type="button" class="claim-tab-btn exit-tab" data-tab="exit">Exit</button>
+            </div>
+        </div>
+
+        <!-- STEP 2: Active Tab Workspace Card -->
+        <div class="card" id="tabWorkspaceCard" style="display: none;">
+
+            <!-- TAB 1: Reimbursement Claims -->
+            <div class="tab-panel" id="panel-reimbursement">
+                <h2 class="section-subheading">Reimbursement Claims</h2>
+                <div class="table-scroll">
+                    <table class="data-table entry-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 32px;">#</th>
+                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
+                                <th style="width: 165px;">Reimbursement Type</th>
+                                <th style="width: 110px;">Inter-Dept Charge Code</th>
+                                <th style="width: 95px;">Project Code</th>
+                                <th style="min-width: 160px;">Description</th>
+                                <th style="width: 135px;">HP Operator</th>
+                                <th style="width: 90px;">Amount (RM)</th>
+                                <th style="width: 90px;">Total Amount (RM)</th>
+                                <th style="width: 155px;">Supp. Doc</th>
+                                <th style="width: 45px;">Status</th>
+                                <th style="width: 55px;">Edit</th>
+                                <th style="width: 55px;">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reimbTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="7">Claims Desc. : <span id="reimbDescLabel">-</span></td>
+                                <td class="text-right">Total:</td>
+                                <td class="text-right" id="reimbTotalCell">0.00</td>
+                                <td colspan="4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="center-actions">
+                    <button type="button" class="btn btn-danger" id="btnReimbClear">Clear</button>
+                </div>
+            </div>
+
+            <!-- TAB 2: Daily Claims -->
+            <div class="tab-panel" id="panel-daily" style="display: none;">
+                <h2 class="section-subheading">Daily Claims</h2>
+                <div class="daily-claim-box">
+                    <div class="daily-box-header">
+                        <span>Day Type</span>
+                        <span>Day</span>
+                    </div>
+                    <div class="daily-form-row">
+                        <label for="dailyBasicAllowance">Basic Allowance</label>
+                        <input type="text" id="dailyBasicAllowance" class="readonly-light text-right" readonly>
+                    </div>
+                    <div class="daily-form-row">
+                        <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
+                        <input type="number" id="dailyEntitledDays" min="0" step="0.5" placeholder="e.g. 29">
+                    </div>
+                    <div class="daily-form-row">
+                        <label for="dailyTotalMonthDays">Total Day of the Month</label>
+                        <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
+                    </div>
+                    <div class="daily-form-row">
+                        <label for="dailySuppDoc">Upload File</label>
+                        <div>
+                            <input type="file" id="dailySuppDoc" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.doc,.docx">
+                            <div id="dailyExistingFile" class="uploaded-file-tag"></div>
+                        </div>
+                    </div>
+                    <div class="daily-form-row" style="margin-top: 18px;">
+                        <label>Total Salary Allowance</label>
+                        <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
+                    </div>
+                    <div class="center-actions" style="margin-top: 18px;">
+                        <button type="button" class="btn btn-primary" id="btnDailySubmit">Submit</button>
+                        <button type="button" class="btn btn-danger" id="btnDailyDelete" style="display: none;">Delete</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: Overtime Claims -->
+            <div class="tab-panel" id="panel-overtime" style="display: none;">
+                <h2 class="section-subheading">Overtime Claims</h2>
+                <div class="table-scroll">
+                    <table class="data-table entry-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 30px;">#</th>
+                                <th style="width: 120px;">Date</th>
+                                <th style="min-width: 140px;">Description</th>
+                                <th style="width: 110px;">Request By</th>
+                                <th style="width: 105px;">Inter-Dept Charge Code</th>
+                                <th style="width: 85px;">Project Code</th>
+                                <th style="width: 130px;">Time From</th>
+                                <th style="width: 130px;">Time To</th>
+                                <th style="width: 115px;">Day Type</th>
+                                <th style="width: 72px;">Rest Time</th>
+                                <th style="width: 72px;">No of Hrs</th>
+                                <th style="width: 95px;">Hourly Wage (RM)</th>
+                                <th style="width: 95px;">Overtime Allowance (RM)/Hrs</th>
+                                <th style="width: 80px;">Total</th>
+                                <th style="width: 145px;">Sup Doc</th>
+                                <th style="width: 42px;">Status</th>
+                                <th style="width: 52px;">Edit</th>
+                                <th style="width: 55px;">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody id="otTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="12" class="text-right">Total:</td>
+                                <td colspan="2" class="text-right" id="otTotalCell">0.00</td>
+                                <td colspan="4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Employment Act 1955 Reference Table -->
+                <div class="ea-table-wrapper">
+                    <div class="ea-table-title">Employment Act 1955</div>
+                    <div class="ea-table-subtitle">Overtime Calculation Table (Non-shift Employee)</div>
+                    <div class="ea-box">
+                        <div style="font-size: 11px; font-weight: 600; margin-bottom: 4px;">&#10070; Overtime payment shall exclude rest time</div>
+                        <table class="ea-grid-table">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Employee Type</th>
+                                    <th rowspan="2">Hours of Work</th>
+                                    <th colspan="4" class="ea-blue-hdr">OVERTIME RATE</th>
+                                </tr>
+                                <tr>
+                                    <th class="ea-col-normal">Normal Working Day</th>
+                                    <th class="ea-col-off">Off Day **<br><small>Group A: Friday<br>Group B: Saturday</small></th>
+                                    <th class="ea-col-rest">Rest Day **<br><small>Group A: Saturday<br>Group B: Sunday</small></th>
+                                    <th class="ea-col-ph">Public Holidays</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td rowspan="3"><strong>Monthly Paid</strong></td>
+                                    <td>&le; 4 hours</td>
+                                    <td rowspan="2" class="ea-col-normal">Normal Rate (1.5 x HRP for OT)</td>
+                                    <td rowspan="3" class="ea-col-off"><strong>1.5 x HRP per hour</strong></td>
+                                    <td class="ea-col-rest"><strong>0.5 x ORP</strong></td>
+                                    <td rowspan="2" class="ea-col-ph"><strong>2 x ORP</strong></td>
+                                </tr>
+                                <tr>
+                                    <td>&gt; 4 hours, &le; 8 hours</td>
+                                    <td class="ea-col-rest"><strong>1 x ORP</strong></td>
+                                </tr>
+                                <tr>
+                                    <td>Each subsequent hour &gt; 8 hours</td>
+                                    <td class="ea-col-normal"><strong>1.5 x HRP per hour</strong></td>
+                                    <td class="ea-col-rest"><strong>2 x HRP per hour</strong></td>
+                                    <td class="ea-col-ph"><strong>3 x HRP per hour</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="ea-definitions">
+                            <div>
+                                <strong>Definition:</strong><br>
+                                ORP (Ordinary Rate Pay) = 1 day Salary<br>
+                                Calculation: (1 month salary) / 26<br>
+                                HRP (Hourly Rate Pay) = Salary per hour<br>
+                                Calculation: ORP / 8
+                            </div>
+                            <div>
+                                <strong>** Note:</strong><br>
+                                Group A : Kelantan, Terengganu<br>
+                                Group B : All states except Kelantan, Terengganu
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="center-actions">
+                    <button type="button" class="btn btn-danger" id="btnOtClear">Clear</button>
+                </div>
+            </div>
+
+            <!-- TAB 4: Mileage Claims -->
+            <div class="tab-panel" id="panel-mileage" style="display: none;">
+                <h2 class="section-subheading">Mileage Claims</h2>
+                <div class="table-scroll">
+                    <table class="data-table entry-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 30px;">#</th>
+                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
+                                <th style="width: 135px;">Vehicle Type</th>
+                                <th style="width: 105px;">Inter-Dept Charge Code</th>
+                                <th style="width: 85px;">Project Code</th>
+                                <th style="width: 110px;">From</th>
+                                <th style="width: 110px;">To</th>
+                                <th style="min-width: 125px;">Purpose</th>
+                                <th style="width: 185px;">Claim Amount (RM)</th>
+                                <th style="width: 80px;">Total</th>
+                                <th style="width: 145px;">Supp. Doc</th>
+                                <th style="width: 42px;">Status</th>
+                                <th style="width: 52px;">Edit</th>
+                                <th style="width: 55px;">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mileageTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="9" class="text-right">Total:</td>
+                                <td class="text-right" id="mileageTotalCell">0.00</td>
+                                <td colspan="4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="notes-block">
+                    <div class="note-item">
+                        <span class="info-badge">i</span>
+                        <span>Please note that Supporting Document must be submitted if you claimed Taxi/ Bus, Parking or Toll.</span>
+                    </div>
+                </div>
+                <div class="center-actions">
+                    <button type="button" class="btn btn-primary" id="btnMileageClear">Clear</button>
+                </div>
+            </div>
+
+            <!-- TAB 5: Traveling Claims -->
+            <div class="tab-panel" id="panel-traveling" style="display: none;">
+                <h2 class="section-subheading">Traveling Claims</h2>
+                <div class="table-scroll">
+                    <table class="data-table entry-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 30px;">#</th>
+                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
+                                <th style="min-width: 130px;">Destination</th>
+                                <th style="width: 105px;">Inter-Dept Charge Code</th>
+                                <th style="width: 85px;">Project Code</th>
+                                <th style="min-width: 135px;">Purpose</th>
+                                <th style="width: 90px;">Transport (RM)</th>
+                                <th style="width: 95px;">Accomm. (RM)</th>
+                                <th style="width: 85px;">Meal (RM)</th>
+                                <th style="width: 85px;">Other (RM)</th>
+                                <th style="width: 85px;">Total (RM)</th>
+                                <th style="width: 145px;">Supp. Doc</th>
+                                <th style="width: 42px;">Status</th>
+                                <th style="width: 52px;">Edit</th>
+                                <th style="width: 55px;">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody id="travelTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="10" class="text-right">Total:</td>
+                                <td class="text-right" id="travelTotalCell">0.00</td>
+                                <td colspan="4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="center-actions">
+                    <button type="button" class="btn btn-danger" id="btnTravelClear">Clear</button>
+                </div>
+            </div>
+
+            <!-- TAB 6: Standby Allowance -->
+            <div class="tab-panel" id="panel-standby" style="display: none;">
+                <h2 class="section-subheading">Standby Allowance</h2>
+                <div class="table-scroll">
+                    <table class="data-table entry-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 30px;">#</th>
+                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
+                                <th style="width: 105px;">Inter-Dept Charge Code</th>
+                                <th style="width: 85px;">Project Code</th>
+                                <th style="min-width: 150px;">Description</th>
+                                <th style="width: 95px;">Time From</th>
+                                <th style="width: 95px;">Time To</th>
+                                <th style="width: 115px;">Day Type</th>
+                                <th style="width: 75px;">No of Hrs</th>
+                                <th style="width: 95px;">Amount (RM)</th>
+                                <th style="width: 145px;">Supp. Doc</th>
+                                <th style="width: 42px;">Status</th>
+                                <th style="width: 52px;">Edit</th>
+                                <th style="width: 55px;">Delete</th>
+                            </tr>
+                        </thead>
+                        <tbody id="standbyTableBody"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="9" class="text-right">Total:</td>
+                                <td class="text-right" id="standbyTotalCell">0.00</td>
+                                <td colspan="4"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="center-actions">
+                    <button type="button" class="btn btn-danger" id="btnStandbyClear">Clear</button>
+                </div>
+            </div>
+
+            <!-- TAB 7: To Approve/Print (Claims Summary) -->
+            <div class="tab-panel" id="panel-summary" style="display: none;">
+                <h2 class="section-subheading">Claims Summary</h2>
+                <div id="overdueWarningBanner" class="config-banner" style="display: none; max-width: 540px; margin: 0 auto 12px;">
+                    <span><strong>Overdue Claim Notice:</strong> Claims overdue more than 3 months strictly cannot be sent for approval.</span>
+                </div>
+                <div class="summary-table-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Type of Claims</th>
+                                <th class="text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Reimbursement Claims</td>
+                                <td class="text-right" id="sumReimb">0.00</td>
+                            </tr>
+                            <tr>
+                                <td>Daily/Overtime Claims</td>
+                                <td class="text-right" id="sumDailyOt">0.00</td>
+                            </tr>
+                            <tr>
+                                <td>Mileage Claims</td>
+                                <td class="text-right" id="sumMileage">0.00</td>
+                            </tr>
+                            <tr>
+                                <td>Traveling Claims</td>
+                                <td class="text-right" id="sumTravel">0.00</td>
+                            </tr>
+                            <tr>
+                                <td>Standby Allowance Claims</td>
+                                <td class="text-right" id="sumStandby">0.00</td>
+                            </tr>
+                            <tr class="summary-total-row">
+                                <td class="text-right">Total (RM) :</td>
+                                <td class="text-right" style="color: #2563eb;" id="sumGrandTotal">0.00</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="notes-block">
+                    <div class="note-item"><span class="info-badge">i</span><span>All reimbursement claims must be supported by clear and legible official receipts.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>The immediate superior approving the claim is responsible for verifying and confirming the accuracy of the claimed amount.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Claims overdue more than 3 months strictly not allow to send for Approval.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet with error - Reimburse on 30th/31st</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span></div>
+                </div>
+
+                <div class="center-actions">
+                    <button type="button" class="btn btn-primary" id="btnSendForApproval">Send for Approval/Print</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-actions">
+            <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+        </div>
+    </div>
+
+    <!-- Inter-Dept Charge Code Lookup Modal -->
+    <div class="modal-backdrop" id="chargeCodeModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3>Select Inter-Dept Charge Code</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="chargeCodeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Department</th>
+                            <th>Description</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="chargeCodeListBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/apply-claims.js"></script>
+</body>
+</html>

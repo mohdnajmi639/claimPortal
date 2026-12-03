@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - Claims Amendment/ Cancellation</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - Claims Amendment/ Cancellation</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div class="info-grid-3">
+                <div class="info-inline-pair">
+                    <span class="info-label">Name :</span>
+                    <span class="info-value" id="edName">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Company :</span>
+                    <span class="info-value" id="edCompany">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">G/D/D :</span>
+                    <span class="info-value" id="edGdd">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Immediate Superior :</span>
+                    <span class="info-value" id="edSuperior">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Approval Manager :</span>
+                    <span class="info-value" id="edManager">-</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+                <label style="font-weight: 700; color: #0284c7; margin-right: 12px;" for="edYear">Claims for the year:</label>
+                <select id="edYear"></select>
+            </div>
+
+            <div class="notes-block" style="margin-bottom: 10px;">
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>Click on &#9998; to <strong>Edit/Cancel Claims</strong>.</span>
+                </div>
+            </div>
+
+            <div class="table-scroll" style="margin-bottom: 20px;">
+                <table class="data-table striped-alt">
+                    <thead>
+                        <tr>
+                            <th style="width: 65px;">No.</th>
+                            <th style="width: 160px;">Claims ID</th>
+                            <th style="width: 120px;">Month</th>
+                            <th style="width: 160px;">Amount (RM)</th>
+                            <th style="width: 160px;">Date Applied</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="edClaimsBody">
+                        <tr><td colspan="6" class="empty-row">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+                <label style="font-weight: 700; color: #0284c7; margin-right: 12px;" for="edRejectedYear">Rejected Claims for the year:</label>
+                <select id="edRejectedYear"></select>
+            </div>
+
+            <div class="table-scroll" style="margin-bottom: 14px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 65px;">No.</th>
+                            <th style="width: 160px;">Claims ID</th>
+                            <th style="width: 120px;">Month</th>
+                            <th style="width: 160px;">Amount (RM)</th>
+                            <th style="width: 160px;">Date Applied</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="edRejectedBody">
+                        <tr><td colspan="6" class="empty-row">- No record found -</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="notes-block">
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>
+                        Claims with status <strong class="note-danger">Pending for Approval</strong> and has been
+                        <strong class="note-danger">verified/ Viewed</strong> strictly not allow to edit.
+                    </span>
+                </div>
+            </div>
+
+            <div class="center-actions">
+                <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/edit-claims.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+/**
+ * Login Page Logic (Web Claim Application)
+ */
+(function () {
+    const { showToast } = window.AppUtils;
+
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("open");
+    }
+
+    function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("open");
+    }
+
+    async function checkConnectionBanner() {
+        const cfg = await window.AppSupabase.resolveConfig();
+        const banner = document.getElementById("supabaseNotice");
+        if (!cfg && banner) {
+            banner.style.display = "flex";
+        } else if (banner) {
+            banner.style.display = "none";
+        }
+        if (cfg) {
+            const urlInput = document.getElementById("cfgSupabaseUrl");
+            const keyInput = document.getElementById("cfgSupabaseKey");
+            if (urlInput) urlInput.value = cfg.url;
+            if (keyInput) keyInput.value = cfg.anonKey;
+        }
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const name = document.getElementById("loginName").value.trim();
+        const ic = document.getElementById("loginIc").value.trim();
+
+        if (!name || !ic) {
+            showToast("Please enter both your Name and IC Number.", "warning");
+            return;
+        }
+
+        const btn = document.getElementById("btnProceed");
+        btn.disabled = true;
+        btn.textContent = "Verifying...";
+
+        try {
+            const sb = await window.AppSupabase.getClient();
+            if (!sb) {
+                showToast("Supabase is not configured yet. Click Supabase Setup first.", "error");
+                openModal("supabaseSetupModal");
+                return;
+            }
+
+            const { data, error } = await sb.rpc("login_intern", {
+                p_name: name,
+                p_ic_number: ic
+            });
+
+            if (error) {
+                throw new Error(error.message);
+            }
+
+            const profile = Array.isArray(data) ? data[0] : data;
+            if (!profile) {
+                showToast("No matching intern record found. Check Name/IC or use 'Former Intern at CTC?'.", "error");
+                return;
+            }
+
+            window.AppAuth.setSession(profile);
+            window.location.href = "main.html";
+        } catch (err) {
+            showToast(err.message || "Unable to verify login.", "error");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Proceed";
+        }
+    }
+
+    async function handleRegister(e) {
+        e.preventDefault();
+        const btn = document.getElementById("btnRegisterSubmit");
+        btn.disabled = true;
+        btn.textContent = "Registering...";
+
+        try {
+            const sb = await window.AppSupabase.getClient();
+            if (!sb) {
+                showToast("Please configure Supabase connection first.", "error");
+                openModal("supabaseSetupModal");
+                return;
+            }
+
+            const payload = {
+                p_full_name: document.getElementById("regName").value.trim(),
+                p_ic_number: document.getElementById("regIc").value.trim(),
+                p_company: document.getElementById("regCompany").value.trim(),
+                p_gdd: document.getElementById("regGdd").value.trim(),
+                p_pl_code: document.getElementById("regPlCode").value.trim(),
+                p_immediate_superior: document.getElementById("regSuperior").value.trim(),
+                p_approval_manager: document.getElementById("regManager").value.trim(),
+                p_basic_salary: Number(document.getElementById("regSalary").value) || 1200,
+                p_start_period: document.getElementById("regStart").value || null,
+                p_end_period: document.getElementById("regEnd").value || null,
+                p_bank_name: document.getElementById("regBankName").value.trim(),
+                p_bank_account_number: document.getElementById("regBankAcc").value.trim(),
+                p_is_former: document.getElementById("regIsFormer").checked
+            };
+
+            // First check if already registered
+            const { data: existing } = await sb.rpc("login_intern", {
+                p_name: payload.p_full_name,
+                p_ic_number: payload.p_ic_number
+            });
+            if (existing && existing.length > 0) {
+                window.AppAuth.setSession(existing[0]);
+                window.location.href = "main.html";
+                return;
+            }
+
+            const { data, error } = await sb.rpc("register_intern", payload);
+            if (error) throw new Error(error.message);
+
+            const profile = Array.isArray(data) ? data[0] : data;
+            if (!profile) throw new Error("Registration failed.");
+
+            window.AppAuth.setSession(profile);
+            showToast("Profile registered successfully.", "success");
+            window.location.href = "main.html";
+        } catch (err) {
+            showToast(err.message || "Registration error.", "error");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Register & Proceed";
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        // Redirect if already logged in
+        if (window.AppAuth.getSession()) {
+            window.location.href = "main.html";
+            return;
+        }
+
+        checkConnectionBanner();
+
+        document.getElementById("loginForm").addEventListener("submit", handleLogin);
+        document.getElementById("registerInternForm").addEventListener("submit", handleRegister);
+
+        document.getElementById("btnFormerIntern").addEventListener("click", () => {
+            openModal("formerInternModal");
+        });
+
+        document.getElementById("btnOpenSupabaseModal").addEventListener("click", () => {
+            openModal("supabaseSetupModal");
+        });
+
+        document.getElementById("btnOpenSetupBanner").addEventListener("click", () => {
+            openModal("supabaseSetupModal");
+        });
+
+        document.getElementById("btnDemoIntern").addEventListener("click", () => {
+            document.getElementById("loginName").value = "Muhammad Najmi Bin Ismady";
+            document.getElementById("loginIc").value = "030514-10-1234";
+        });
+
+        document.getElementById("btnDemoApprover").addEventListener("click", () => {
+            document.getElementById("loginName").value = "Lina Fadhilah Binti Umadi";
+            document.getElementById("loginIc").value = "880101-10-5678";
+        });
+
+        document.getElementById("supabaseSetupForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const url = document.getElementById("cfgSupabaseUrl").value.trim();
+            const key = document.getElementById("cfgSupabaseKey").value.trim();
+            window.AppSupabase.saveLocalConfig(url, key);
+            closeModal("supabaseSetupModal");
+            await checkConnectionBanner();
+            showToast("Supabase configuration saved.", "success");
+        });
+
+        document.getElementById("btnClearSupabaseCfg").addEventListener("click", async () => {
+            window.AppSupabase.clearLocalConfig();
+            document.getElementById("cfgSupabaseUrl").value = "";
+            document.getElementById("cfgSupabaseKey").value = "";
+            await checkConnectionBanner();
+            showToast("Cleared saved browser Supabase settings.", "info");
+        });
+
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+            btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+        });
+    });
+})();

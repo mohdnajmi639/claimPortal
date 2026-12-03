@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - My Claims Profile</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - My Claims Profile</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div class="info-grid-3">
+                <div class="info-inline-pair">
+                    <span class="info-label">Name :</span>
+                    <span class="info-value" id="prName">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Company :</span>
+                    <span class="info-value" id="prCompany">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Immediate Superior :</span>
+                    <span class="info-value" id="prSuperior">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Approval Manager :</span>
+                    <span class="info-value" id="prManager">-</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <label style="font-weight: 700; margin-right: 12px;" for="prYear">Claims for the year :</label>
+                <select id="prYear"></select>
+            </div>
+
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 75px;">No.</th>
+                            <th style="width: 180px;">Claims ID</th>
+                            <th style="width: 160px;">Month</th>
+                            <th style="width: 180px;">Amount (RM)</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="prClaimsBody">
+                        <tr><td colspan="5" class="empty-row">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top: 12px; font-weight: 700; font-size: 13px;">
+                Approved Total : <span id="prApprovedTotal">RM 0.00</span>
+            </div>
+
+            <div class="center-actions" style="margin-top: 22px;">
+                <button type="button" class="btn btn-secondary" onclick="history.back()">&lt;&lt; Back</button>
+                <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/profile.js"></script>
+</body>
+</html>

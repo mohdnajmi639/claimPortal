@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - My Claims Profile Details</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - My Claims Profile Details</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div class="info-grid-3">
+                <div class="info-inline-pair">
+                    <span class="info-label">Name :</span>
+                    <span class="info-value" id="dtName">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">PL Code :</span>
+                    <span class="info-value" id="dtPlCode">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Immediate Superior :</span>
+                    <span class="info-value" id="dtSuperior">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Approval Manager :</span>
+                    <span class="info-value" id="dtManager">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Claims ID :</span>
+                    <span class="info-value" id="dtClaimNo">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">For the month of :</span>
+                    <span class="info-value" id="dtMonthYear">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Status :</span>
+                    <span id="dtStatus">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Submission Date :</span>
+                    <span class="info-value" id="dtSubmissionDate">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Claims Total :</span>
+                    <span class="info-value" id="dtClaimsTotal">RM 0.00</span>
+                </div>
+            </div>
+
+            <!-- 1. Reimbursement Claims -->
+            <h2 class="section-subheading">Reimbursement Claims</h2>
+            <div id="dtReimbContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- 2. Daily Claims -->
+            <h2 class="section-subheading">Daily Claims</h2>
+            <div id="dtDailyContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- 3. Overtime Claims -->
+            <h2 class="section-subheading">Overtime Claims</h2>
+            <div id="dtOtContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- 4. Transportation Claims (Mileage) -->
+            <h2 class="section-subheading">Transportation Claims</h2>
+            <div id="dtMileageContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- 5. Travelling Claims -->
+            <h2 class="section-subheading">Travelling Claims</h2>
+            <div id="dtTravelContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- 6. Standby Allowance Claims -->
+            <h2 class="section-subheading">Standby Allowance Claims</h2>
+            <div id="dtStandbyContainer" style="margin-bottom: 18px;"></div>
+
+            <!-- Printable Signature Block -->
+            <div class="print-only-signature">
+                <div class="sig-box">
+                    <strong>Submitted By (Intern)</strong><br>
+                    Name: <span id="sigInternName"></span><br>
+                    Bank: <span id="sigBankInfo"></span><br>
+                    Date: <span id="sigSubDate"></span>
+                </div>
+                <div class="sig-box">
+                    <strong>Verified By (Immediate Superior)</strong><br>
+                    Name: <span id="sigSuperiorName"></span><br>
+                    Signature: ______________________<br>
+                    Date: ______________________
+                </div>
+                <div class="sig-box">
+                    <strong>Approved By (Approval Manager)</strong><br>
+                    Name: <span id="sigManagerName"></span><br>
+                    Signature: ______________________<br>
+                    Date: ______________________
+                </div>
+            </div>
+
+            <div class="center-actions no-print" style="margin-top: 22px;">
+                <button type="button" class="btn btn-outline" id="btnPrintForm">Print Claim Form</button>
+                <button type="button" class="btn btn-secondary" onclick="history.back()">&lt;&lt; Back</button>
+                <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/profile-details.js"></script>
+</body>
+</html>

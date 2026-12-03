@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - Main Index</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - Main Index</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div class="index-section">
+                <div class="index-section-header">Common Functions</div>
+                <ul class="index-list">
+                    <li><a href="apply-claims.html">Apply Claims</a></li>
+                    <li><a href="edit-claims.html">Edit Claims/ Cancellation</a></li>
+                    <li><a href="profile.html">My Claims Profile</a></li>
+                    <li id="approvalMenuItem">
+                        <span class="disabled-link">Claims Approval/ Verify/ View</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="index-section">
+                <div class="index-section-header">Guides</div>
+                <ul class="index-list">
+                    <li><a href="#" id="linkUserGuide">Internship Claim User Guide</a></li>
+                    <li><a href="#" id="linkTimesheet">Intern Timesheet - Daily Job Description</a></li>
+                </ul>
+            </div>
+
+            <div class="notes-block">
+                <div class="notes-block-title">Note:</div>
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>All reimbursement claims must be supported by clear and legible official receipts.</span>
+                </div>
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>The immediate superior approving the claim is responsible for verifying and confirming the accuracy of the claimed amount.</span>
+                </div>
+                <div class="note-item note-danger">
+                    <span class="info-badge">i</span>
+                    <span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span>
+                </div>
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span>
+                </div>
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>Approved timesheet with error - Reimburse on 30th/31st</span>
+                </div>
+                <div class="note-item">
+                    <span class="info-badge">i</span>
+                    <span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Guide Modal -->
+    <div class="modal-backdrop" id="userGuideModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3>Internship Claim User Guide</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="userGuideModal">&times;</button>
+            </div>
+            <div class="modal-body" style="line-height: 1.6;">
+                <h4 style="margin-top: 0; color: #0369a1;">How to Submit Monthly Intern Claims</h4>
+                <ol style="padding-left: 18px;">
+                    <li><strong>Step 1 — Select Claim Month &amp; Year:</strong> Go to <em>Apply Claims</em>, verify your Bank Name and Bank Account Number, select the Month and Year, then click <strong>Yes</strong>.</li>
+                    <li><strong>Step 2 — Enter Claim Details:</strong> Fill in each applicable tab (<em>Reimbursement Claims</em>, <em>Daily Claims</em>, <em>Overtime Claims</em>, <em>Mileage Claims</em>, <em>Traveling Claims</em>, and <em>Standby Allowance</em>) and attach clear official receipts / approved timesheet.</li>
+                    <li><strong>Step 3 — Send for Approval / Print:</strong> Open the <em>To Approve/Print</em> tab, review the Claims Summary totals, and click <strong>Send for Approval/Print</strong>.</li>
+                    <li><strong>Step 4 — Submit Printed Copy &amp; Receipts:</strong> Print the generated form and submit it with your supporting documents to your Immediate Superior / Approval Manager. You can reprint anytime from <em>My Claims Profile</em>.</li>
+                    <li><strong>Step 5 — Amendments:</strong> Claims in <em>Pending for Submission</em> status can be edited or cancelled under <em>Edit Claims/ Cancellation</em>. Claims already sent for approval or verified cannot be edited.</li>
+                </ol>
+                <p><strong>Important Policy Reminders:</strong></p>
+                <ul style="padding-left: 18px;">
+                    <li>Claims overdue more than 3 months are strictly not allowed to be sent for approval.</li>
+                    <li>Overtime calculations follow the Malaysia Employment Act 1955 (Non-shift Employee) and exclude rest time.</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-close-modal="userGuideModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Intern Timesheet - Daily Job Description Modal -->
+    <div class="modal-backdrop" id="timesheetModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3>Intern Timesheet - Daily Job Description</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="timesheetModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-top: 0; color: #4b5563;">
+                    Use this timesheet helper to record your daily attendance &amp; job descriptions, then export as CSV or print as PDF to attach in <strong>Daily Claims</strong>.
+                </p>
+                <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">
+                    <label>Month:
+                        <select id="tsMonth"></select>
+                    </label>
+                    <label>Year:
+                        <select id="tsYear"></select>
+                    </label>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnGenerateTimesheet">Generate Days</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnExportTimesheetCsv">Download CSV</button>
+                </div>
+                <div class="table-scroll" style="max-height: 360px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 95px;">Date</th>
+                                <th style="width: 70px;">Day</th>
+                                <th style="width: 110px;">Status</th>
+                                <th>Daily Job Description</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timesheetBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="timesheetModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

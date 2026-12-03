@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - Claims Approval/ Verify/ View</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - Claims Approval/ Verify/ View</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div class="info-grid-3">
+                <div class="info-inline-pair">
+                    <span class="info-label">Approver Name :</span>
+                    <span class="info-value" id="apName">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Role :</span>
+                    <span class="info-value" id="apRole">-</span>
+                </div>
+                <div class="info-inline-pair">
+                    <span class="info-label">Company :</span>
+                    <span class="info-value" id="apCompany">-</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 18px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
+                <div>
+                    <label for="apYear" style="font-weight: 700; margin-right: 6px;">Year:</label>
+                    <select id="apYear"></select>
+                </div>
+                <div>
+                    <label for="apStatusFilter" style="font-weight: 700; margin-right: 6px;">Status:</label>
+                    <select id="apStatusFilter">
+                        <option value="ALL">All Submitted Claims</option>
+                        <option value="Pending for Approval" selected>Pending for Approval</option>
+                        <option value="Verified/ Viewed">Verified/ Viewed</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Rejected">Rejected</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-scroll">
+                <table class="data-table striped-alt">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Claims ID</th>
+                            <th>Intern Name (Staff ID)</th>
+                            <th>Month</th>
+                            <th>Submission Date</th>
+                            <th class="text-right">Amount (RM)</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="apClaimsBody">
+                        <tr><td colspan="8" class="empty-row">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="center-actions" style="margin-top: 20px;">
+                <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/approval.js"></script>
+</body>
+</html>

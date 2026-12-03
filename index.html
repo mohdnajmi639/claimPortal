@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Claim Application - MY Intern Claims</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="login-page">
+    <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 460px; width: 100%;">
+        <span>Supabase is not configured yet. Configure your project URL &amp; Anon Key to sign in.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btnOpenSetupBanner">Configure</button>
+    </div>
+
+    <div class="login-card">
+        <h1>Web Claim Application</h1>
+        <form id="loginForm" autocomplete="off">
+            <div class="login-form-group">
+                <label for="loginName">Name</label>
+                <input type="text" id="loginName" placeholder="Enter your Name as Per IC" required>
+            </div>
+            <div class="login-form-group">
+                <label for="loginIc">IC Number (e.g. 123456-12-3456)</label>
+                <input type="text" id="loginIc" placeholder="Enter your IC Number" required>
+            </div>
+            <button type="submit" class="btn-login-proceed" id="btnProceed">Proceed</button>
+        </form>
+
+        <div class="login-footer-links">
+            <button type="button" id="btnFormerIntern">Former Intern at CTC?</button>
+            <div class="login-sub-actions">
+                <button type="button" id="btnDemoIntern">Fill Demo Intern</button>
+                <button type="button" id="btnDemoApprover">Fill Demo Superior</button>
+                <button type="button" id="btnOpenSupabaseModal">Supabase Setup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Former / New Intern Registration Modal -->
+    <div class="modal-backdrop" id="formerInternModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3>Former / New Intern Registration</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="formerInternModal">&times;</button>
+            </div>
+            <form id="registerInternForm">
+                <div class="modal-body">
+                    <p style="margin-top: 0; color: #4b5563;">
+                        If you are a former intern checking past claims or a new intern not yet registered in the portal, enter your details below to register or retrieve your profile.
+                    </p>
+                    <div class="form-grid-2">
+                        <div class="form-field">
+                            <label for="regName">Full Name (as per IC) *</label>
+                            <input type="text" id="regName" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="regIc">IC Number *</label>
+                            <input type="text" id="regIc" placeholder="e.g. 030514-10-1234" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="regCompany">Company</label>
+                            <input type="text" id="regCompany" value="CTCMY">
+                        </div>
+                        <div class="form-field">
+                            <label for="regGdd">G/D/D</label>
+                            <input type="text" id="regGdd" value="TOWER-WP-FSKVDELL">
+                        </div>
+                        <div class="form-field">
+                            <label for="regSuperior">Immediate Superior</label>
+                            <input type="text" id="regSuperior" value="Lina Fadhilah Binti Umadi">
+                        </div>
+                        <div class="form-field">
+                            <label for="regManager">Approval Manager</label>
+                            <input type="text" id="regManager" value="Low Keng Hooi">
+                        </div>
+                        <div class="form-field">
+                            <label for="regPlCode">P&amp;L Code</label>
+                            <input type="text" id="regPlCode" value="PL98DE1SVS">
+                        </div>
+                        <div class="form-field">
+                            <label for="regSalary">Basic Salary (RM)</label>
+                            <input type="number" id="regSalary" step="0.01" value="1200.00">
+                        </div>
+                        <div class="form-field">
+                            <label for="regStart">Start Period</label>
+                            <input type="date" id="regStart">
+                        </div>
+                        <div class="form-field">
+                            <label for="regEnd">End Period</label>
+                            <input type="date" id="regEnd">
+                        </div>
+                        <div class="form-field">
+                            <label for="regBankName">Bank Name</label>
+                            <input type="text" id="regBankName" placeholder="e.g. Maybank Islamic Berhad">
+                        </div>
+                        <div class="form-field">
+                            <label for="regBankAcc">Bank Account Number</label>
+                            <input type="text" id="regBankAcc" placeholder="e.g. 162843246646">
+                        </div>
+                    </div>
+                    <label style="display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px;">
+                        <input type="checkbox" id="regIsFormer" checked>
+                        <span>I am a Former Intern at CTC</span>
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal="formerInternModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnRegisterSubmit">Register &amp; Proceed</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Supabase Connection Modal -->
+    <div class="modal-backdrop" id="supabaseSetupModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3>Supabase Connection Settings</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="supabaseSetupModal">&times;</button>
+            </div>
+            <form id="supabaseSetupForm">
+                <div class="modal-body">
+                    <p style="margin-top: 0; color: #4b5563;">
+                        On Vercel, set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in Project Environment Variables. For local testing, you can also enter them here (saved in your browser) or in <code>js/config.js</code>.
+                    </p>
+                    <div class="form-field" style="margin-bottom: 10px;">
+                        <label for="cfgSupabaseUrl">Supabase Project URL</label>
+                        <input type="text" id="cfgSupabaseUrl" placeholder="https://your-project.supabase.co" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="cfgSupabaseKey">Supabase Anon Public Key</label>
+                        <textarea id="cfgSupabaseKey" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="btnClearSupabaseCfg">Clear Saved</button>
+                    <button type="button" class="btn btn-secondary" data-close-modal="supabaseSetupModal">Close</button>
+                    <button type="submit" class="btn btn-primary">Save Connection</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/login.js"></script>
+</body>
+</html>

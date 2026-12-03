@@ -1,0 +1,121 @@
+/**
+ * Main Index Page Logic
+ */
+(function () {
+    const {
+        escapeHtml,
+        getDaysInMonth,
+        populateMonthSelect,
+        populateYearSelect
+    } = window.AppUtils;
+
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("open");
+    }
+
+    function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("open");
+    }
+
+    function generateTimesheetRows() {
+        const month = Number(document.getElementById("tsMonth").value);
+        const year = Number(document.getElementById("tsYear").value);
+        const days = getDaysInMonth(month, year);
+        const tbody = document.getElementById("timesheetBody");
+        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+        let html = "";
+        for (let d = 1; d <= days; d++) {
+            const dt = new Date(year, month - 1, d);
+            const dayName = dayNames[dt.getDay()];
+            const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+            const dateStr = `${String(d).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+            html += `
+                <tr>
+                    <td>${dateStr}</td>
+                    <td>${dayName}</td>
+                    <td>
+                        <select class="ts-status">
+                            <option value="Present" ${!isWeekend ? "selected" : ""}>Present</option>
+                            <option value="Weekend" ${isWeekend ? "selected" : ""}>Weekend</option>
+                            <option value="Public Holiday">Public Holiday</option>
+                            <option value="Medical Leave">Medical Leave</option>
+                            <option value="Annual/Unpaid Leave">Annual/Unpaid Leave</option>
+                        </select>
+                    </td>
+                    <td>
+                        <input type="text" class="ts-desc" style="width: 100%;" placeholder="${isWeekend ? "Off Day / Rest Day" : "Enter daily tasks completed..."}">
+                    </td>
+                </tr>
+            `;
+        }
+        tbody.innerHTML = html;
+    }
+
+    function exportTimesheetCsv(user) {
+        const rows = document.querySelectorAll("#timesheetBody tr");
+        const lines = [
+            `"Intern Name","${user.full_name.replace(/"/g, '""')}"`,
+            `"Staff ID","${user.staff_id}"`,
+            `"Superior","${user.immediate_superior}"`,
+            "",
+            `"Date","Day","Status","Daily Job Description"`
+        ];
+
+        rows.forEach((tr) => {
+            const date = tr.children[0].textContent.trim();
+            const day = tr.children[1].textContent.trim();
+            const status = tr.querySelector(".ts-status").value;
+            const desc = tr.querySelector(".ts-desc").value.replace(/"/g, '""');
+            lines.push(`"${date}","${day}","${status}","${desc}"`);
+        });
+
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `intern-timesheet-${user.staff_id}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        const user = window.AppAuth.requireAuth();
+        if (!user) return;
+
+        window.AppAuth.renderHeaderUser();
+        const refreshed = await window.AppAuth.refreshSessionProfile();
+        const activeUser = refreshed || user;
+
+        // Enable Claims Approval/Verify/View for approver & admin roles
+        const approvalLi = document.getElementById("approvalMenuItem");
+        if (approvalLi && (activeUser.role === "approver" || activeUser.role === "admin")) {
+            approvalLi.innerHTML = `<a href="approval.html">Claims Approval/ Verify/ View</a>`;
+        }
+
+        document.getElementById("linkUserGuide").addEventListener("click", (e) => {
+            e.preventDefault();
+            openModal("userGuideModal");
+        });
+
+        document.getElementById("linkTimesheet").addEventListener("click", (e) => {
+            e.preventDefault();
+            const now = new Date();
+            populateMonthSelect(document.getElementById("tsMonth"), now.getMonth() + 1);
+            populateYearSelect(document.getElementById("tsYear"), now.getFullYear());
+            generateTimesheetRows();
+            openModal("timesheetModal");
+        });
+
+        document.getElementById("btnGenerateTimesheet").addEventListener("click", generateTimesheetRows);
+        document.getElementById("btnExportTimesheetCsv").addEventListener("click", () => exportTimesheetCsv(activeUser));
+
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+            btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+        });
+    });
+})();
