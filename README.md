@@ -68,8 +68,8 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 - **Intern** (can apply, edit, and view own claims):
   - Name: `Muhammad Najmi Bin Ismady`
   - IC Number: `030514-10-1234`
-- **Approval Manager** (can manage interns and verify/approve claims to `Manager Approved`):
-  - Name: `Low Keng Hooi`
+- **Approval Manager** (can manage interns and verify/approve claims to `Verified/ Viewed`):
+  - Name: `Ahmad Faizal Bin Hassan`
   - IC Number: `800505-14-9999`
 - **Finance Staff** (can manage interns and give final approval `Approved` after Manager approval):
   - Name: `Nurul Ain Binti Rahman`

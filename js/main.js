@@ -32,21 +32,24 @@
             const dayName = dayNames[dt.getDay()];
             const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
             const dateStr = `${String(d).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+            const placeholder = dt.getDay() === 6 ? "Off Day (Saturday)" : dt.getDay() === 0 ? "Rest Day (Sunday)" : "Enter daily tasks completed...";
             html += `
                 <tr>
                     <td>${dateStr}</td>
                     <td>${dayName}</td>
                     <td>
                         <select class="ts-status">
-                            <option value="Present" ${!isWeekend ? "selected" : ""}>Present</option>
-                            <option value="Weekend" ${isWeekend ? "selected" : ""}>Weekend</option>
+                            <option value="" selected>[Select Status]</option>
+                            <option value="Work Day">Work Day</option>
+                            <option value="Off Day (Saturday)">Off Day (Saturday)</option>
+                            <option value="Rest Day (Sunday)">Rest Day (Sunday)</option>
                             <option value="Public Holiday">Public Holiday</option>
+                            <option value="Take Leave">Take Leave</option>
                             <option value="Medical Leave">Medical Leave</option>
-                            <option value="Annual/Unpaid Leave">Annual/Unpaid Leave</option>
                         </select>
                     </td>
                     <td>
-                        <input type="text" class="ts-desc" style="width: 100%;" placeholder="${isWeekend ? "Off Day / Rest Day" : "Enter daily tasks completed..."}">
+                        <input type="text" class="ts-desc" style="width: 100%;" placeholder="${placeholder}">
                     </td>
                 </tr>
             `;
@@ -120,6 +123,8 @@
             openModal("timesheetModal");
         });
 
+        document.getElementById("tsMonth").addEventListener("change", generateTimesheetRows);
+        document.getElementById("tsYear").addEventListener("change", generateTimesheetRows);
         document.getElementById("btnGenerateTimesheet").addEventListener("click", generateTimesheetRows);
         document.getElementById("btnExportTimesheetCsv").addEventListener("click", () => exportTimesheetCsv(activeUser));
 

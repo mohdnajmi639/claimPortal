@@ -248,6 +248,55 @@
             </div>`;
     }
 
+    function renderTimesheetSection(dailyItems) {
+        const container = document.getElementById("dtTimesheetContainer");
+        const entries = dailyItems && dailyItems[0] && Array.isArray(dailyItems[0].timesheet_entries)
+            ? dailyItems[0].timesheet_entries
+            : [];
+        const hasAny = entries.some((e) => e && (e.status || e.description));
+
+        if (!hasAny) {
+            container.innerHTML = `<div class="empty-row">- no timesheet details -</div>`;
+            return;
+        }
+
+        const entitledSet = new Set(["Work Day", "Off Day (Saturday)", "Rest Day (Sunday)", "Public Holiday"]);
+        let entitledCount = 0;
+        let leaveCount = 0;
+
+        entries.forEach((e) => {
+            if (!e.status) return;
+            if (entitledSet.has(e.status)) entitledCount += 1;
+            else leaveCount += 1;
+        });
+
+        container.innerHTML = `
+            <div style="margin-bottom: 8px; font-size: 12px; color: #374151;">
+                <strong>Summary:</strong> Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledCount}</strong> | Leave: <strong>${leaveCount}</strong>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table detail-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Date</th>
+                            <th style="width: 65px;">Day</th>
+                            <th style="width: 170px;">Status</th>
+                            <th>Daily Job Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${entries.map((e) => `
+                            <tr>
+                                <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
+                                <td>${escapeHtml(e.dayName || "-")}</td>
+                                <td>${escapeHtml(e.status || "-")}</td>
+                                <td>${escapeHtml(e.description || "-")}</td>
+                            </tr>`).join("")}
+                    </tbody>
+                </table>
+            </div>`;
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
         const currentUser = window.AppAuth.requireAuth();
         if (!currentUser) return;
@@ -287,14 +336,14 @@
 
         const { data: owner } = await sb
             .from("interns")
-            .select("id, staff_id, full_name, pl_code, approval_manager, bank_name, bank_account_number")
+            .select("id, staff_id, full_name, department_name, approval_manager, bank_name, bank_account_number")
             .eq("id", claim.intern_id)
             .single();
 
         const intern = owner || currentUser;
 
         document.getElementById("dtName").textContent = `${intern.full_name} (${intern.staff_id})`;
-        document.getElementById("dtPlCode").textContent = intern.pl_code || "-";
+        document.getElementById("dtDepartment").textContent = intern.department_name || "-";
         document.getElementById("dtManager").textContent = claim.approved_by || intern.approval_manager || "-";
         document.getElementById("dtFinanceApprover").textContent = claim.finance_approved_by || "-";
         document.getElementById("dtClaimNo").textContent = claim.claim_number;
@@ -327,6 +376,7 @@
 
         renderReimbursementSection(reimbs);
         renderDailySection(daily);
+        renderTimesheetSection(daily);
         renderOvertimeSection(ot);
         renderMileageSection(mileage);
 

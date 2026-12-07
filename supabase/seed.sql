@@ -5,7 +5,7 @@
 
 -- 1. Sample Intern, Approval Manager & Finance Staff Accounts
 INSERT INTO public.interns (
-    id, staff_id, full_name, ic_number, company, gdd, pl_code,
+    id, staff_id, full_name, ic_number, company, department_name,
     approval_manager, basic_salary,
     start_period, end_period, bank_name, bank_account_number, role, is_former
 ) VALUES
@@ -15,9 +15,8 @@ INSERT INTO public.interns (
         'Muhammad Najmi Bin Ismady',
         '030514-10-1234',
         'CTCMY',
-        'TOWER-WP-FSKVDELL',
-        'PL98DE1SVS',
-        'Low Keng Hooi',
+        'Information Technology',
+        'Ahmad Faizal Bin Hassan',
         1200.00,
         '2026-09-02',
         '2027-02-12',
@@ -29,11 +28,10 @@ INSERT INTO public.interns (
     (
         '33333333-3333-4333-8333-333333333333',
         'M0512',
-        'Low Keng Hooi',
+        'Ahmad Faizal Bin Hassan',
         '800505-14-9999',
         'CTCMY',
-        'TOWER-WP-FSKVDELL',
-        'PL98DE1SVS',
+        'Information Technology',
         'Finance Director',
         0.00,
         NULL,
@@ -49,8 +47,7 @@ INSERT INTO public.interns (
         'Nurul Ain Binti Rahman',
         '900312-10-4321',
         'CTCMY',
-        'FINANCE-HQ',
-        'PL98FIN001',
+        'Finance',
         'Finance Director',
         0.00,
         NULL,
@@ -62,10 +59,11 @@ INSERT INTO public.interns (
     )
 ON CONFLICT (staff_id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
+    department_name = EXCLUDED.department_name,
     role = EXCLUDED.role,
     approval_manager = EXCLUDED.approval_manager;
 
--- 3. Sample Claims for Muhammad Najmi Bin Ismady
+-- 2. Sample Claims for Muhammad Najmi Bin Ismady
 INSERT INTO public.claims (
     id, claim_number, intern_id, claim_month, claim_year, status,
     date_applied, submission_date,
@@ -79,7 +77,7 @@ INSERT INTO public.claims (
         9, 2026, 'Approved',
         '2026-09-02', '2026-09-30',
         38.00, 1160.00, 56.55, 0.00, 1254.55,
-        'Low Keng Hooi', 'Nurul Ain Binti Rahman'
+        'Ahmad Faizal Bin Hassan', 'Nurul Ain Binti Rahman'
     ),
     (
         'aaaa2222-2222-4222-8222-222222222222',
@@ -88,7 +86,7 @@ INSERT INTO public.claims (
         10, 2026, 'Approved',
         '2026-10-08', '2026-10-31',
         46.60, 1200.00, 0.00, 0.00, 1246.60,
-        'Low Keng Hooi', 'Nurul Ain Binti Rahman'
+        'Ahmad Faizal Bin Hassan', 'Nurul Ain Binti Rahman'
     ),
     (
         'aaaa3333-3333-4333-8333-333333333333',

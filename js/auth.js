@@ -3,7 +3,7 @@
  * Roles:
  *  - intern: Can apply, edit/cancel, and view own claims
  *  - manager (or legacy approver/admin): Can manage interns and verify/approve intern claims
- *  - finance: Can manage interns and give final finance approval after Manager Approved
+ *  - finance: Can manage interns and give final finance approval after Verified/ Viewed
  */
 (function () {
     const SESSION_KEY = "claimPortal_user_session";
@@ -117,7 +117,7 @@
         const { data, error } = await sb
             .from("interns")
             .select(
-                "id, staff_id, full_name, company, gdd, pl_code, approval_manager, basic_salary, start_period, end_period, bank_name, bank_account_number, role, is_former"
+                "id, staff_id, full_name, company, department_name, approval_manager, basic_salary, start_period, end_period, bank_name, bank_account_number, role, is_former"
             )
             .eq("id", current.id)
             .single();

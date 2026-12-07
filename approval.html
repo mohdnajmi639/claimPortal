@@ -32,7 +32,7 @@
             <div class="notes-block" style="margin-bottom: 12px;">
                 <div class="note-item">
                     <span class="info-badge">i</span>
-                    <span id="apWorkflowHint">Approval flow: Intern submits &rarr; Approval Manager approves (<strong>Manager Approved</strong>) &rarr; Finance Staff gives final approval (<strong>Approved</strong>).</span>
+                    <span id="apWorkflowHint">Approval flow: Intern submits &rarr; Approval Manager approves (<strong>Verified/ Viewed</strong>) &rarr; Finance Staff gives final approval (<strong>Approved</strong>).</span>
                 </div>
             </div>
 
@@ -47,8 +47,7 @@
                         <select id="apStatusFilter">
                             <option value="ALL">All Submitted Claims</option>
                             <option value="Pending for Approval">Pending for Approval</option>
-                            <option value="Verified/ Viewed">Verified/ Viewed</option>
-                            <option value="Manager Approved">Manager Approved (Pending Finance)</option>
+                            <option value="Verified/ Viewed">Verified/ Viewed (Pending Finance)</option>
                             <option value="Approved">Approved (Final)</option>
                             <option value="Rejected">Rejected</option>
                         </select>
@@ -80,6 +79,35 @@
 
             <div class="center-actions" style="margin-top: 20px;">
                 <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Intern Timesheet Review Modal (for Manager & Finance) -->
+    <div class="modal-backdrop" id="approvalTimesheetModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3 id="apTimesheetModalTitle">Intern Timesheet - Daily Job Description</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="approvalTimesheetModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="apTimesheetSummary" style="margin-bottom: 10px; font-size: 12.5px; color: #334155;"></div>
+                <div class="table-scroll" style="max-height: 420px;">
+                    <table class="data-table detail-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 100px;">Date</th>
+                                <th style="width: 65px;">Day</th>
+                                <th style="width: 170px;">Status</th>
+                                <th>Daily Job Description</th>
+                            </tr>
+                        </thead>
+                        <tbody id="apTimesheetModalBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="approvalTimesheetModal">Close</button>
             </div>
         </div>
     </div>

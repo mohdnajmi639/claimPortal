@@ -186,8 +186,6 @@
                 return "status-text-approval";
             case "Verified/ Viewed":
                 return "status-text-verified";
-            case "Manager Approved":
-                return "status-text-verified";
             case "Approved":
                 return "status-text-approved";
             case "Rejected":
@@ -220,8 +218,10 @@
     function populateYearSelect(selectEl, selectedYear) {
         if (!selectEl) return;
         const currentYear = new Date().getFullYear();
+        const maxYear = Math.max(currentYear + 4, Number(selectedYear) || currentYear);
+        const minYear = Math.min(2020, Number(selectedYear) || 2020);
         const years = [];
-        for (let y = currentYear + 2; y >= currentYear - 4; y--) {
+        for (let y = maxYear; y >= minYear; y--) {
             years.push(y);
         }
         selectEl.innerHTML = years

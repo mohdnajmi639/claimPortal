@@ -1,0 +1,7 @@
+# Keep database scripts and docs out of the public deployment
+# (they contain sample names / IC numbers and are not needed at runtime)
+supabase
+README.md
+.env
+.env.*
+.git

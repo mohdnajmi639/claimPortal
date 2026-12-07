@@ -134,7 +134,7 @@
 
         document.getElementById("edName").textContent = currentUser.full_name;
         document.getElementById("edCompany").textContent = currentUser.company || "CTCMY";
-        document.getElementById("edGdd").textContent = currentUser.gdd || "-";
+        document.getElementById("edDepartment").textContent = currentUser.department_name || "-";
         document.getElementById("edManager").textContent = currentUser.approval_manager || "-";
 
         const currentYear = new Date().getFullYear();

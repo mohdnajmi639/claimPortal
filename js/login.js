@@ -98,8 +98,7 @@
                 p_full_name: document.getElementById("regName").value.trim(),
                 p_ic_number: document.getElementById("regIc").value.trim(),
                 p_company: document.getElementById("regCompany").value.trim(),
-                p_gdd: document.getElementById("regGdd").value.trim(),
-                p_pl_code: document.getElementById("regPlCode").value.trim(),
+                p_department_name: document.getElementById("regDepartment").value.trim(),
                 p_approval_manager: document.getElementById("regManager").value.trim(),
                 p_basic_salary: Number(document.getElementById("regSalary").value) || 1200,
                 p_start_period: document.getElementById("regStart").value || null,
@@ -163,7 +162,7 @@
         });
 
         document.getElementById("btnDemoManager").addEventListener("click", () => {
-            document.getElementById("loginName").value = "Low Keng Hooi";
+            document.getElementById("loginName").value = "Ahmad Faizal Bin Hassan";
             document.getElementById("loginIc").value = "800505-14-9999";
         });
 

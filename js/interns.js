@@ -28,7 +28,7 @@
         const { data, error } = await sb
             .from("interns")
             .select(
-                "id, staff_id, full_name, company, gdd, pl_code, approval_manager, basic_salary, start_period, end_period, bank_name, bank_account_number, role, is_former"
+                "id, staff_id, full_name, company, department_name, approval_manager, basic_salary, start_period, end_period, bank_name, bank_account_number, role, is_former"
             )
             .eq("role", "intern")
             .order("full_name", { ascending: true });
@@ -50,14 +50,14 @@
             if (typeFilter === "CURRENT" && i.is_former) return false;
             if (typeFilter === "FORMER" && !i.is_former) return false;
             if (query) {
-                const hay = `${i.staff_id} ${i.full_name} ${i.approval_manager} ${i.gdd}`.toLowerCase();
+                const hay = `${i.staff_id} ${i.full_name} ${i.approval_manager} ${i.department_name}`.toLowerCase();
                 if (!hay.includes(query)) return false;
             }
             return true;
         });
 
         if (filtered.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="11" class="empty-row">- No matching interns found -</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="empty-row">- No matching interns found -</td></tr>`;
             return;
         }
 
@@ -70,8 +70,7 @@
                         <td>${idx + 1}.</td>
                         <td><strong>${escapeHtml(i.staff_id)}</strong></td>
                         <td>${escapeHtml(i.full_name)}</td>
-                        <td>${escapeHtml(i.company)}<br><small>${escapeHtml(i.gdd || "-")}</small></td>
-                        <td>${escapeHtml(i.pl_code || "-")}</td>
+                        <td>${escapeHtml(i.company)}<br><small>${escapeHtml(i.department_name || "-")}</small></td>
                         <td>${escapeHtml(i.approval_manager || "-")}</td>
                         <td class="text-right">${formatCurrency(i.basic_salary)}</td>
                         <td>${period}</td>
@@ -108,9 +107,8 @@
         document.getElementById("mIcNumber").required = true;
         document.getElementById("mIcLabel").textContent = "IC Number *";
         document.getElementById("mCompany").value = "CTCMY";
-        document.getElementById("mGdd").value = "TOWER-WP-FSKVDELL";
-        document.getElementById("mPlCode").value = "PL98DE1SVS";
-        document.getElementById("mManager").value = "Low Keng Hooi";
+        document.getElementById("mDepartment").value = "Information Technology";
+        document.getElementById("mManager").value = "Ahmad Faizal Bin Hassan";
         document.getElementById("mSalary").value = "1200.00";
         document.getElementById("mStart").value = "";
         document.getElementById("mEnd").value = "";
@@ -132,8 +130,7 @@
         document.getElementById("mIcNumber").required = false;
         document.getElementById("mIcLabel").textContent = "New IC Number (leave blank to keep existing)";
         document.getElementById("mCompany").value = intern.company || "CTCMY";
-        document.getElementById("mGdd").value = intern.gdd || "";
-        document.getElementById("mPlCode").value = intern.pl_code || "";
+        document.getElementById("mDepartment").value = intern.department_name || "";
         document.getElementById("mManager").value = intern.approval_manager || "";
         document.getElementById("mSalary").value = Number(intern.basic_salary || 1200).toFixed(2);
         document.getElementById("mStart").value = intern.start_period || "";
@@ -157,8 +154,7 @@
                 p_full_name: document.getElementById("mFullName").value.trim(),
                 p_ic_number: document.getElementById("mIcNumber").value.trim() || null,
                 p_company: document.getElementById("mCompany").value.trim(),
-                p_gdd: document.getElementById("mGdd").value.trim(),
-                p_pl_code: document.getElementById("mPlCode").value.trim(),
+                p_department_name: document.getElementById("mDepartment").value.trim(),
                 p_approval_manager: document.getElementById("mManager").value.trim(),
                 p_basic_salary: Number(document.getElementById("mSalary").value) || 1200,
                 p_start_period: document.getElementById("mStart").value || null,

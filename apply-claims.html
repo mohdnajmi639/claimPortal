@@ -22,8 +22,8 @@
                         <span class="info-value" id="s1Name">-</span>
                     </div>
                     <div class="info-row">
-                        <span class="info-label">GDD :</span>
-                        <span class="info-value" id="s1Gdd">-</span>
+                        <span class="info-label">Department Name :</span>
+                        <span class="info-value" id="s1Department">-</span>
                     </div>
                     <div class="info-row">
                         <span class="info-label">Approval Manager :</span>
@@ -32,10 +32,6 @@
                     <div class="info-row">
                         <span class="info-label">Basic Salary :</span>
                         <span class="info-value" id="s1Salary">0.00</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">P&amp;L :</span>
-                        <span class="info-value" id="s1Pl">-</span>
                     </div>
                     <div class="info-row">
                         <span class="info-label">Claims for the Month of:</span>
@@ -148,7 +144,6 @@
                                 <th style="width: 90px;">Amount (RM)</th>
                                 <th style="width: 90px;">Total Amount (RM)</th>
                                 <th style="width: 155px;">Supp. Doc</th>
-                                <th style="width: 45px;">Status</th>
                                 <th style="width: 55px;">Edit</th>
                                 <th style="width: 55px;">Delete</th>
                             </tr>
@@ -159,7 +154,7 @@
                                 <td colspan="4" id="reimbFooterDescCell">Claims Desc. : <span id="reimbDescLabel">-</span></td>
                                 <td class="text-right">Total:</td>
                                 <td class="text-right" id="reimbTotalCell">0.00</td>
-                                <td colspan="4"></td>
+                                <td colspan="3"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -190,13 +185,6 @@
                             <label for="dailyTotalMonthDays">Total Day of the Month</label>
                             <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
                         </div>
-                        <div class="daily-form-row">
-                            <label for="dailySuppDoc">Upload File</label>
-                            <div>
-                                <input type="file" id="dailySuppDoc" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.doc,.docx">
-                                <div id="dailyExistingFile" class="uploaded-file-tag"></div>
-                            </div>
-                        </div>
                         <div class="daily-form-row" style="margin-top: 18px;">
                             <label>Total Salary Allowance</label>
                             <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
@@ -214,21 +202,12 @@
                                 <div style="font-size: 11.5px; color: #475569;" id="dailyTimesheetSubtitle">Auto-calculates your Daily Entitled Salary Payment</div>
                             </div>
                             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                                <select id="dailyTsCalcMode" title="How entitled days are counted from the timesheet">
-                                    <option value="calendar">Calendar Days (Paid incl. Weekends/PH)</option>
-                                    <option value="working">Working Days Only (Present + Half Day)</option>
-                                </select>
-                                <button type="button" class="btn btn-outline btn-sm" id="btnDailyApplyTs">Apply to Entitled Days</button>
                                 <button type="button" class="btn btn-outline btn-sm" id="btnDailyDownloadTs">Download CSV</button>
                             </div>
                         </div>
 
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 12px;">
+                        <div style="margin-bottom: 8px; font-size: 12px;">
                             <span id="dailyTsSummaryText">Calculated Entitled Days: <strong>0</strong></span>
-                            <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
-                                <input type="checkbox" id="dailyTsAutoSync" checked>
-                                <span>Auto-update Daily Entitled Salary Payment</span>
-                            </label>
                         </div>
 
                         <div class="daily-timesheet-scroll">
@@ -268,7 +247,6 @@
                                 <th style="width: 95px;">Overtime Allowance (RM)/Hrs</th>
                                 <th style="width: 80px;">Total</th>
                                 <th style="width: 145px;">Sup Doc</th>
-                                <th style="width: 42px;">Status</th>
                                 <th style="width: 52px;">Edit</th>
                                 <th style="width: 55px;">Delete</th>
                             </tr>
@@ -278,7 +256,7 @@
                             <tr>
                                 <td colspan="10" class="text-right">Total:</td>
                                 <td colspan="2" class="text-right" id="otTotalCell">0.00</td>
-                                <td colspan="4"></td>
+                                <td colspan="3"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -363,7 +341,6 @@
                                 <th style="width: 185px;">Claim Amount (RM)</th>
                                 <th style="width: 80px;">Total</th>
                                 <th style="width: 145px;">Supp. Doc</th>
-                                <th style="width: 42px;">Status</th>
                                 <th style="width: 52px;">Edit</th>
                                 <th style="width: 55px;">Delete</th>
                             </tr>
@@ -373,7 +350,7 @@
                             <tr>
                                 <td colspan="7" class="text-right">Total:</td>
                                 <td class="text-right" id="mileageTotalCell">0.00</td>
-                                <td colspan="4"></td>
+                                <td colspan="3"></td>
                             </tr>
                         </tfoot>
                     </table>

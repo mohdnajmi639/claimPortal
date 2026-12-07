@@ -3,7 +3,7 @@
 -- Roles: intern, manager (Approval Manager), finance (Finance Staff)
 -- Approval Flow:
 --   Intern submits -> Pending for Approval
---   -> Approval Manager verifies/approves -> Manager Approved
+--   -> Approval Manager approves -> Verified/ Viewed
 --   -> Finance Staff approves -> Approved
 -- ============================================================================
 
@@ -17,8 +17,7 @@ CREATE TABLE IF NOT EXISTS public.interns (
     full_name TEXT NOT NULL,
     ic_number TEXT NOT NULL UNIQUE,
     company TEXT NOT NULL DEFAULT 'CTCMY',
-    gdd TEXT NOT NULL DEFAULT '',
-    pl_code TEXT NOT NULL DEFAULT '',
+    department_name TEXT NOT NULL DEFAULT 'Information Technology',
     approval_manager TEXT NOT NULL DEFAULT '',
     basic_salary NUMERIC(10, 2) NOT NULL DEFAULT 1200.00,
     start_period DATE,
@@ -33,6 +32,9 @@ CREATE TABLE IF NOT EXISTS public.interns (
 
 -- Idempotent migration if upgrading from earlier schema
 ALTER TABLE public.interns DROP COLUMN IF EXISTS immediate_superior;
+ALTER TABLE public.interns ADD COLUMN IF NOT EXISTS department_name TEXT NOT NULL DEFAULT 'Information Technology';
+ALTER TABLE public.interns DROP COLUMN IF EXISTS gdd;
+ALTER TABLE public.interns DROP COLUMN IF EXISTS pl_code;
 ALTER TABLE public.interns DROP CONSTRAINT IF EXISTS interns_role_check;
 ALTER TABLE public.interns ADD CONSTRAINT interns_role_check
     CHECK (role IN ('intern', 'manager', 'finance', 'approver', 'admin'));
@@ -72,13 +74,18 @@ ALTER TABLE public.claims DROP COLUMN IF EXISTS standby_total;
 ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_by TEXT;
 ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_at TIMESTAMPTZ;
 ALTER TABLE public.claims DROP CONSTRAINT IF EXISTS claims_status_check;
+
+-- Rename the old "Manager Approved" status to "Verified/ Viewed"
+UPDATE public.claims
+SET status = 'Verified/ Viewed', updated_at = NOW()
+WHERE status = 'Manager Approved';
+
 ALTER TABLE public.claims ADD CONSTRAINT claims_status_check
     CHECK (status IN (
         'New',
         'Pending for Submission',
         'Pending for Approval',
         'Verified/ Viewed',
-        'Manager Approved',
         'Approved',
         'Rejected',
         'Cancelled'
@@ -275,8 +282,7 @@ RETURNS TABLE (
     staff_id TEXT,
     full_name TEXT,
     company TEXT,
-    gdd TEXT,
-    pl_code TEXT,
+    department_name TEXT,
     approval_manager TEXT,
     basic_salary NUMERIC,
     start_period DATE,
@@ -300,8 +306,7 @@ BEGIN
         i.staff_id,
         i.full_name,
         i.company,
-        i.gdd,
-        i.pl_code,
+        i.department_name,
         i.approval_manager,
         i.basic_salary,
         i.start_period,
@@ -317,17 +322,17 @@ BEGIN
 END;
 $$;
 
--- Drop both old (14-arg) and new (13-arg) signatures safely
+-- Drop old signatures safely
 DROP FUNCTION IF EXISTS public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
 DROP FUNCTION IF EXISTS public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
+DROP FUNCTION IF EXISTS public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.register_intern(
     p_full_name TEXT,
     p_ic_number TEXT,
     p_staff_id TEXT DEFAULT NULL,
     p_company TEXT DEFAULT 'CTCMY',
-    p_gdd TEXT DEFAULT 'TOWER-WP-FSKVDELL',
-    p_pl_code TEXT DEFAULT 'PL98DE1SVS',
-    p_approval_manager TEXT DEFAULT 'Low Keng Hooi',
+    p_department_name TEXT DEFAULT 'Information Technology',
+    p_approval_manager TEXT DEFAULT 'Ahmad Faizal Bin Hassan',
     p_basic_salary NUMERIC DEFAULT 1200.00,
     p_start_period DATE DEFAULT CURRENT_DATE,
     p_end_period DATE DEFAULT (CURRENT_DATE + INTERVAL '6 months')::DATE,
@@ -340,8 +345,7 @@ RETURNS TABLE (
     staff_id TEXT,
     full_name TEXT,
     company TEXT,
-    gdd TEXT,
-    pl_code TEXT,
+    department_name TEXT,
     approval_manager TEXT,
     basic_salary NUMERIC,
     start_period DATE,
@@ -369,7 +373,7 @@ BEGIN
     );
 
     INSERT INTO public.interns (
-        staff_id, full_name, ic_number, company, gdd, pl_code,
+        staff_id, full_name, ic_number, company, department_name,
         approval_manager, basic_salary,
         start_period, end_period, bank_name, bank_account_number,
         role, is_former
@@ -379,9 +383,8 @@ BEGIN
         TRIM(p_full_name),
         TRIM(p_ic_number),
         COALESCE(NULLIF(TRIM(p_company), ''), 'CTCMY'),
-        COALESCE(NULLIF(TRIM(p_gdd), ''), 'TOWER-WP-FSKVDELL'),
-        COALESCE(NULLIF(TRIM(p_pl_code), ''), 'PL98DE1SVS'),
-        COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Low Keng Hooi'),
+        COALESCE(NULLIF(TRIM(p_department_name), ''), 'Information Technology'),
+        COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Ahmad Faizal Bin Hassan'),
         COALESCE(p_basic_salary, 1200.00),
         p_start_period,
         p_end_period,
@@ -394,7 +397,7 @@ BEGIN
 
     RETURN QUERY
     SELECT
-        i.id, i.staff_id, i.full_name, i.company, i.gdd, i.pl_code,
+        i.id, i.staff_id, i.full_name, i.company, i.department_name,
         i.approval_manager, i.basic_salary,
         i.start_period, i.end_period, i.bank_name, i.bank_account_number,
         i.role, i.is_former
@@ -405,15 +408,15 @@ $$;
 
 -- Staff RPC to create or update an intern profile without exposing raw IC numbers on SELECT
 DROP FUNCTION IF EXISTS public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
+DROP FUNCTION IF EXISTS public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.staff_upsert_intern(
     p_id UUID DEFAULT NULL,
     p_staff_id TEXT DEFAULT NULL,
     p_full_name TEXT DEFAULT NULL,
     p_ic_number TEXT DEFAULT NULL,
     p_company TEXT DEFAULT 'CTCMY',
-    p_gdd TEXT DEFAULT 'TOWER-WP-FSKVDELL',
-    p_pl_code TEXT DEFAULT 'PL98DE1SVS',
-    p_approval_manager TEXT DEFAULT 'Low Keng Hooi',
+    p_department_name TEXT DEFAULT 'Information Technology',
+    p_approval_manager TEXT DEFAULT 'Ahmad Faizal Bin Hassan',
     p_basic_salary NUMERIC DEFAULT 1200.00,
     p_start_period DATE DEFAULT NULL,
     p_end_period DATE DEFAULT NULL,
@@ -426,8 +429,7 @@ RETURNS TABLE (
     staff_id TEXT,
     full_name TEXT,
     company TEXT,
-    gdd TEXT,
-    pl_code TEXT,
+    department_name TEXT,
     approval_manager TEXT,
     basic_salary NUMERIC,
     start_period DATE,
@@ -450,7 +452,7 @@ BEGIN
         END IF;
 
         INSERT INTO public.interns (
-            staff_id, full_name, ic_number, company, gdd, pl_code,
+            staff_id, full_name, ic_number, company, department_name,
             approval_manager, basic_salary, start_period, end_period,
             bank_name, bank_account_number, role, is_former
         )
@@ -459,9 +461,8 @@ BEGIN
             TRIM(p_full_name),
             TRIM(p_ic_number),
             COALESCE(NULLIF(TRIM(p_company), ''), 'CTCMY'),
-            COALESCE(NULLIF(TRIM(p_gdd), ''), 'TOWER-WP-FSKVDELL'),
-            COALESCE(NULLIF(TRIM(p_pl_code), ''), 'PL98DE1SVS'),
-            COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Low Keng Hooi'),
+            COALESCE(NULLIF(TRIM(p_department_name), ''), 'Information Technology'),
+            COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Ahmad Faizal Bin Hassan'),
             COALESCE(p_basic_salary, 1200.00),
             p_start_period,
             p_end_period,
@@ -478,8 +479,7 @@ BEGIN
             full_name = COALESCE(NULLIF(TRIM(p_full_name), ''), interns.full_name),
             ic_number = COALESCE(NULLIF(TRIM(p_ic_number), ''), interns.ic_number),
             company = COALESCE(NULLIF(TRIM(p_company), ''), interns.company),
-            gdd = COALESCE(TRIM(p_gdd), interns.gdd),
-            pl_code = COALESCE(TRIM(p_pl_code), interns.pl_code),
+            department_name = COALESCE(TRIM(p_department_name), interns.department_name),
             approval_manager = COALESCE(TRIM(p_approval_manager), interns.approval_manager),
             basic_salary = COALESCE(p_basic_salary, interns.basic_salary),
             start_period = p_start_period,
@@ -499,7 +499,7 @@ BEGIN
 
     RETURN QUERY
     SELECT
-        i.id, i.staff_id, i.full_name, i.company, i.gdd, i.pl_code,
+        i.id, i.staff_id, i.full_name, i.company, i.department_name,
         i.approval_manager, i.basic_salary, i.start_period, i.end_period,
         i.bank_name, i.bank_account_number, i.role, i.is_former
     FROM public.interns i
@@ -523,7 +523,7 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 -- Protect raw IC numbers from direct SELECT
 REVOKE ALL ON public.interns FROM anon, authenticated;
 GRANT SELECT (
-    id, staff_id, full_name, company, gdd, pl_code,
+    id, staff_id, full_name, company, department_name,
     approval_manager, basic_salary,
     start_period, end_period, bank_name, bank_account_number,
     role, is_former, created_at, updated_at
@@ -563,8 +563,8 @@ CREATE POLICY "Allow all mileage" ON public.claim_mileage FOR ALL TO anon, authe
 
 GRANT USAGE, SELECT ON SEQUENCE public.claim_id_seq TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.login_intern(TEXT, TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.recalculate_claim_totals(UUID) TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';

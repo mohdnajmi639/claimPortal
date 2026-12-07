@@ -84,10 +84,9 @@
 
     function renderStep1Profile() {
         document.getElementById("s1Name").textContent = currentUser.full_name;
-        document.getElementById("s1Gdd").textContent = currentUser.gdd || "-";
+        document.getElementById("s1Department").textContent = currentUser.department_name || "-";
         document.getElementById("s1Manager").textContent = currentUser.approval_manager || "-";
         document.getElementById("s1Salary").textContent = Number(currentUser.basic_salary || 0).toFixed(2);
-        document.getElementById("s1Pl").textContent = currentUser.pl_code || "-";
         document.getElementById("s1StartPeriod").textContent = formatDateMY(currentUser.start_period);
         document.getElementById("s1EndPeriod").textContent = formatDateMY(currentUser.end_period);
         document.getElementById("s1BankName").value = currentUser.bank_name || "";
@@ -187,7 +186,6 @@
                     <td class="text-right">${formatCurrency(item.amount)}</td>
                     <td class="text-right">${formatCurrency(item.total_amount)}</td>
                     <td>${docCell}</td>
-                    <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                     <td class="text-center"><button type="button" class="btn btn-outline btn-xs" data-reimb-edit="${item.id}">Edit</button></td>
                     <td class="text-center"><button type="button" class="btn btn-danger btn-xs" data-reimb-del="${item.id}">Delete</button></td>
                 </tr>`;
@@ -221,7 +219,6 @@
                     <input type="file" id="reimbFile" accept=".pdf,.png,.jpg,.jpeg">
                     ${editingItem?.supp_doc_name ? `<div class="uploaded-file-tag">Saved: ${escapeHtml(editingItem.supp_doc_name)}</div>` : ""}
                 </td>
-                <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                 <td class="text-center" colspan="2">
                     <button type="button" class="btn btn-primary btn-sm" id="btnReimbSave">${editingItem ? "Update" : "Save"}</button>
                 </td>
@@ -296,10 +293,6 @@
         }
 
         const editingItem = state.reimbursements.find((r) => r.id === state.editingId.reimbursement);
-        if (!file && (!editingItem || !editingItem.supp_doc_name)) {
-            showToast("Supporting receipt is required for reimbursement claims.", "warning");
-            return;
-        }
 
         try {
             let docInfo = {
@@ -346,18 +339,29 @@
     // 2. DAILY CLAIMS & EMBEDDED INTERN TIMESHEET
     // =========================================================================
     const TIMESHEET_STATUSES = [
-        { value: "Present", calendarWeight: 1, workingWeight: 1 },
-        { value: "Half Day", calendarWeight: 0.5, workingWeight: 0.5 },
-        { value: "Weekend (Paid)", calendarWeight: 1, workingWeight: 0 },
-        { value: "Public Holiday", calendarWeight: 1, workingWeight: 0 },
-        { value: "Medical Leave", calendarWeight: 1, workingWeight: 0 },
-        { value: "Annual Leave (Paid)", calendarWeight: 1, workingWeight: 0 },
-        { value: "Unpaid Leave / Absent", calendarWeight: 0, workingWeight: 0 },
-        { value: "Not Started / Ended", calendarWeight: 0, workingWeight: 0 }
+        { value: "Work Day", entitled: true },
+        { value: "Off Day (Saturday)", entitled: true },
+        { value: "Rest Day (Sunday)", entitled: true },
+        { value: "Public Holiday", entitled: true },
+        { value: "Take Leave", entitled: false },
+        { value: "Medical Leave", entitled: false }
     ];
 
+    function normalizeTimesheetStatus(rawStatus, dayOfWeek, fallback) {
+        if (!rawStatus) return fallback;
+        if (TIMESHEET_STATUSES.some((s) => s.value === rawStatus)) return rawStatus;
+        if (rawStatus === "Present" || rawStatus === "Half Day") return "Work Day";
+        if (rawStatus === "Off Day (Weekend)" || rawStatus === "Weekend (Paid)" || rawStatus === "Weekend") {
+            return dayOfWeek === 0 ? "Rest Day (Sunday)" : "Off Day (Saturday)";
+        }
+        if (rawStatus.includes("Leave") || rawStatus === "Not Started / Ended") return "Take Leave";
+        return fallback;
+    }
+
     function buildDefaultTimesheetEntries(month, year, savedEntries) {
-        const days = getDaysInMonth(month, year);
+        const m = Number(month);
+        const y = Number(year);
+        const days = getDaysInMonth(m, y);
         const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         const savedMap = new Map();
         if (Array.isArray(savedEntries)) {
@@ -366,26 +370,19 @@
             });
         }
 
-        const startIso = currentUser.start_period ? String(currentUser.start_period).slice(0, 10) : "";
-        const endIso = currentUser.end_period ? String(currentUser.end_period).slice(0, 10) : "";
-
         const entries = [];
         for (let d = 1; d <= days; d++) {
-            const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-            const dt = new Date(year, month - 1, d);
+            const isoDate = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const dt = new Date(y, m - 1, d);
             const dayName = dayNames[dt.getDay()];
-            const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
 
             const saved = savedMap.get(isoDate);
-            let defaultStatus = isWeekend ? "Weekend (Paid)" : "Present";
-            if (startIso && isoDate < startIso) defaultStatus = "Not Started / Ended";
-            if (endIso && isoDate > endIso) defaultStatus = "Not Started / Ended";
 
             entries.push({
                 isoDate,
-                displayDate: `${String(d).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`,
+                displayDate: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`,
                 dayName,
-                status: saved?.status || defaultStatus,
+                status: normalizeTimesheetStatus(saved?.status, dt.getDay(), ""),
                 description: saved?.description || ""
             });
         }
@@ -393,26 +390,29 @@
     }
 
     function computeTimesheetDays() {
-        const mode = document.getElementById("dailyTsCalcMode").value;
         const rows = document.querySelectorAll("#dailyTimesheetBody tr");
-        let totalDays = 0;
-        let presentCount = 0;
-        let unpaidCount = 0;
+        let entitledDays = 0;
+        let leaveCount = 0;
+        let unselectedCount = 0;
 
         rows.forEach((tr) => {
             const status = tr.querySelector(".daily-ts-status").value;
-            const cfg = TIMESHEET_STATUSES.find((s) => s.value === status) || { calendarWeight: 0, workingWeight: 0 };
-            const weight = mode === "working" ? cfg.workingWeight : cfg.calendarWeight;
-            totalDays += weight;
-            if (status === "Present") presentCount += 1;
-            else if (status === "Half Day") presentCount += 0.5;
-            if (status === "Unpaid Leave / Absent" || status === "Not Started / Ended") unpaidCount += 1;
+            if (!status) {
+                unselectedCount += 1;
+                return;
+            }
+            const cfg = TIMESHEET_STATUSES.find((s) => s.value === status);
+            if (cfg && cfg.entitled) {
+                entitledDays += 1;
+            } else {
+                leaveCount += 1;
+            }
         });
 
         const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
         document.getElementById("dailyTsSummaryText").innerHTML =
-            `Calculated Entitled Days: <strong>${totalDays}</strong> / ${totalMonthDays} (Present: ${presentCount}, Unpaid/Out-of-Period: ${unpaidCount})`;
-        return totalDays;
+            `Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledDays}</strong> / ${totalMonthDays} (Leave: ${leaveCount}, Unselected: ${unselectedCount})`;
+        return entitledDays;
     }
 
     function collectDailyTimesheetEntries() {
@@ -441,20 +441,21 @@
 
         tbody.innerHTML = entries
             .map((e) => {
-                const isOff = e.status === "Weekend (Paid)" || e.status === "Not Started / Ended";
+                const placeholder = !e.status || e.status === "Work Day" ? "Enter daily job description..." : escapeHtml(e.status);
                 return `
                     <tr data-iso-date="${escapeHtml(e.isoDate)}">
                         <td>${escapeHtml(e.displayDate)}</td>
                         <td>${escapeHtml(e.dayName)}</td>
                         <td>
                             <select class="daily-ts-status" style="width: 100%;">
+                                <option value="" ${!e.status ? "selected" : ""}>[Select Status]</option>
                                 ${TIMESHEET_STATUSES.map(
                                     (s) => `<option value="${escapeHtml(s.value)}" ${e.status === s.value ? "selected" : ""}>${escapeHtml(s.value)}</option>`
                                 ).join("")}
                             </select>
                         </td>
                         <td>
-                            <input type="text" class="daily-ts-desc" style="width: 100%;" value="${escapeHtml(e.description)}" placeholder="${isOff ? "Rest day / Not active" : "Enter daily job description..."}">
+                            <input type="text" class="daily-ts-desc" style="width: 100%;" value="${escapeHtml(e.description)}" placeholder="${placeholder}">
                         </td>
                     </tr>`;
             })
@@ -462,16 +463,18 @@
 
         tbody.querySelectorAll(".daily-ts-status").forEach((sel) => {
             sel.addEventListener("change", () => {
-                const calcDays = computeTimesheetDays();
-                if (document.getElementById("dailyTsAutoSync").checked) {
-                    document.getElementById("dailyEntitledDays").value = calcDays;
-                    updateDailyAllowancePreview();
+                const descInput = sel.closest("tr").querySelector(".daily-ts-desc");
+                if (descInput) {
+                    descInput.placeholder = !sel.value || sel.value === "Work Day" ? "Enter daily job description..." : sel.value;
                 }
+                const calcDays = computeTimesheetDays();
+                document.getElementById("dailyEntitledDays").value = calcDays;
+                updateDailyAllowancePreview();
             });
         });
 
         const calcDays = computeTimesheetDays();
-        if (!existing && document.getElementById("dailyTsAutoSync").checked) {
+        if (!existing && calcDays > 0) {
             document.getElementById("dailyEntitledDays").value = calcDays;
         }
     }
@@ -512,15 +515,7 @@
         document.getElementById("dailyEntitledDays").value = existing ? existing.entitled_days : "";
         document.getElementById("dailyEntitledDays").max = totalMonthDays;
 
-        const fileTag = document.getElementById("dailyExistingFile");
         const delBtn = document.getElementById("btnDailyDelete");
-        if (existing && existing.supp_doc_name) {
-            fileTag.innerHTML = existing.supp_doc_url
-                ? `Uploaded: <a href="${escapeHtml(existing.supp_doc_url)}" target="_blank" rel="noopener">${escapeHtml(existing.supp_doc_name)}</a>`
-                : `Uploaded: ${escapeHtml(existing.supp_doc_name)}`;
-        } else {
-            fileTag.textContent = "No file uploaded";
-        }
         delBtn.style.display = existing ? "inline-flex" : "none";
 
         renderDailyTimesheet(existing);
@@ -532,7 +527,10 @@
         const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
         const days = Math.max(0, Number(document.getElementById("dailyEntitledDays").value) || 0);
         const clampedDays = Math.min(days, totalMonthDays);
-        const amount = round2((basicSalary / totalMonthDays) * clampedDays);
+        const amount =
+            clampedDays === totalMonthDays
+                ? round2(basicSalary)
+                : round2((basicSalary * clampedDays) / totalMonthDays);
         document.getElementById("dailyTotalAllowance").textContent = `RM ${formatCurrency(amount)}`;
         return { basicSalary, totalMonthDays, days: clampedDays, amount };
     }
@@ -546,19 +544,9 @@
         }
 
         const existing = state.daily[0] || null;
-        const file = document.getElementById("dailySuppDoc").files[0];
         const timesheetEntries = collectDailyTimesheetEntries();
 
         try {
-            let docInfo = {
-                name: existing?.supp_doc_name || "",
-                path: existing?.supp_doc_path || "",
-                url: existing?.supp_doc_url || ""
-            };
-            if (file) {
-                docInfo = await window.AppSupabase.uploadSupportingDocument(file, currentClaim.id, "daily");
-            }
-
             const midDate = `${currentClaim.claim_year}-${String(currentClaim.claim_month).padStart(2, "0")}-15`;
             const payload = {
                 claim_id: currentClaim.id,
@@ -572,9 +560,6 @@
                 entitled_days: days,
                 total_month_days: totalMonthDays,
                 amount,
-                supp_doc_name: docInfo.name,
-                supp_doc_path: docInfo.path,
-                supp_doc_url: docInfo.url,
                 timesheet_entries: timesheetEntries
             };
 
@@ -587,7 +572,6 @@
             }
 
             showToast("Daily claim and timesheet saved.", "success");
-            document.getElementById("dailySuppDoc").value = "";
             await refreshAllClaimData();
         } catch (err) {
             showToast(err.message || "Failed to save daily claim.", "error");
@@ -622,7 +606,6 @@
                     <td class="text-right">${formatCurrency(item.ot_allowance_per_hr)}</td>
                     <td class="text-right">${formatCurrency(item.amount)}</td>
                     <td>${docCell}</td>
-                    <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                     <td class="text-center"><button type="button" class="btn btn-outline btn-xs" data-ot-edit="${item.id}">Edit</button></td>
                     <td class="text-center"><button type="button" class="btn btn-danger btn-xs" data-ot-del="${item.id}">Delete</button></td>
                 </tr>`;
@@ -682,7 +665,6 @@
                     <input type="file" id="otFile" accept=".pdf,.png,.jpg,.jpeg">
                     ${editingItem?.supp_doc_name ? `<div class="uploaded-file-tag">Saved: ${escapeHtml(editingItem.supp_doc_name)}</div>` : ""}
                 </td>
-                <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                 <td class="text-center" colspan="2">
                     <button type="button" class="btn btn-primary btn-sm" id="btnOtSave">${editingItem ? "Update" : "Save"}</button>
                 </td>
@@ -839,7 +821,6 @@
                     </td>
                     <td class="text-right">${formatCurrency(item.total_amount)}</td>
                     <td>${docCell}</td>
-                    <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                     <td class="text-center"><button type="button" class="btn btn-outline btn-xs" data-mil-edit="${item.id}">Edit</button></td>
                     <td class="text-center"><button type="button" class="btn btn-danger btn-xs" data-mil-del="${item.id}">Delete</button></td>
                 </tr>`;
@@ -848,6 +829,7 @@
         const nextIdx = editingItem ? state.mileage.findIndex((r) => r.id === editingItem.id) + 1 : state.mileage.length + 1;
         const selectedVehicle = editingItem?.vehicle_type || "Car RM0.80";
         const isPublic = selectedVehicle === "Public Transport";
+        const isTollDisabled = isPublic || selectedVehicle === "Motorcycle RM0.50";
 
         html += `
             <tr style="background: #f8fbff;">
@@ -872,11 +854,11 @@
                         </div>
                         <div class="mileage-input-row">
                             <label>Parking :</label>
-                            <input type="number" id="milParking" step="0.01" min="0" value="${editingItem ? editingItem.parking_amount : ""}">
+                            <input type="number" id="milParking" step="0.01" min="0" value="${editingItem ? editingItem.parking_amount : ""}" ${isPublic ? "disabled" : ""}>
                         </div>
                         <div class="mileage-input-row">
                             <label>Toll :</label>
-                            <input type="number" id="milToll" step="0.01" min="0" value="${editingItem ? editingItem.toll_amount : ""}">
+                            <input type="number" id="milToll" step="0.01" min="0" value="${editingItem ? editingItem.toll_amount : ""}" ${isTollDisabled ? "disabled" : ""}>
                         </div>
                         <div class="mileage-input-row">
                             <label>Public Transport :</label>
@@ -889,7 +871,6 @@
                     <input type="file" id="milFile" accept=".pdf,.png,.jpg,.jpeg">
                     ${editingItem?.supp_doc_name ? `<div class="uploaded-file-tag">Saved: ${escapeHtml(editingItem.supp_doc_name)}</div>` : ""}
                 </td>
-                <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
                 <td class="text-center" colspan="2">
                     <button type="button" class="btn btn-primary btn-sm" id="btnMilSave">${editingItem ? "Update" : "Save"}</button>
                 </td>
@@ -908,10 +889,20 @@
 
         vehicleSel.addEventListener("change", () => {
             const pubMode = vehicleSel.value === "Public Transport";
+            const tollDisabled = pubMode || vehicleSel.value === "Motorcycle RM0.50";
             kmEl.disabled = pubMode;
+            parkEl.disabled = pubMode;
+            tollEl.disabled = tollDisabled;
             pubEl.disabled = !pubMode;
-            if (pubMode) kmEl.value = "";
-            else pubEl.value = "";
+            if (pubMode) {
+                kmEl.value = "";
+                parkEl.value = "";
+            } else {
+                pubEl.value = "";
+            }
+            if (tollDisabled) {
+                tollEl.value = "";
+            }
             updateMileagePreview();
         });
 
@@ -929,11 +920,13 @@
 
     function updateMileagePreview() {
         const vehicle = document.getElementById("milVehicle").value;
+        const isPublic = vehicle === "Public Transport";
+        const isTollDisabled = isPublic || vehicle === "Motorcycle RM0.50";
         const rate = VEHICLE_TYPES.find((v) => v.label === vehicle)?.rate || 0;
-        const km = Math.max(0, Number(document.getElementById("milKm").value) || 0);
-        const parking = Math.max(0, Number(document.getElementById("milParking").value) || 0);
-        const toll = Math.max(0, Number(document.getElementById("milToll").value) || 0);
-        const pub = Math.max(0, Number(document.getElementById("milPublic").value) || 0);
+        const km = isPublic ? 0 : Math.max(0, Number(document.getElementById("milKm").value) || 0);
+        const parking = isPublic ? 0 : Math.max(0, Number(document.getElementById("milParking").value) || 0);
+        const toll = isTollDisabled ? 0 : Math.max(0, Number(document.getElementById("milToll").value) || 0);
+        const pub = isPublic ? Math.max(0, Number(document.getElementById("milPublic").value) || 0) : 0;
         const mileageAmt = round2(km * rate);
         const total = round2(mileageAmt + parking + toll + pub);
         document.getElementById("milTotalInput").value = total > 0 ? total.toFixed(2) : "";
@@ -954,11 +947,6 @@
 
         const editingItem = state.mileage.find((r) => r.id === state.editingId.mileage);
         const file = document.getElementById("milFile").files[0];
-
-        if ((parking > 0 || toll > 0 || pub > 0) && !file && (!editingItem || !editingItem.supp_doc_name)) {
-            showToast("Supporting document is required when claiming Parking, Toll, or Public Transport.", "warning");
-            return;
-        }
 
         try {
             let docInfo = {
@@ -1127,13 +1115,46 @@
         }
     }
 
+    async function syncTimesheetBeforeSubmit() {
+        const timesheetEntries = collectDailyTimesheetEntries();
+        const hasTimesheetData = timesheetEntries.some((e) => e.status || e.description);
+        const existing = state.daily[0] || null;
+        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview();
+        const rawDays = Number(document.getElementById("dailyEntitledDays").value);
+
+        if (existing) {
+            const updatePayload = { timesheet_entries: timesheetEntries };
+            if (!isNaN(rawDays) && rawDays > 0 && rawDays <= totalMonthDays) {
+                updatePayload.entitled_days = days;
+                updatePayload.description = `${days} days`;
+                updatePayload.amount = amount;
+            }
+            const { error } = await sb.from("claim_daily").update(updatePayload).eq("id", existing.id);
+            if (error) throw error;
+            await refreshAllClaimData();
+        } else if (hasTimesheetData && !isNaN(rawDays) && rawDays > 0 && rawDays <= totalMonthDays) {
+            const midDate = `${currentClaim.claim_year}-${String(currentClaim.claim_month).padStart(2, "0")}-15`;
+            const { error } = await sb.from("claim_daily").insert({
+                claim_id: currentClaim.id,
+                claim_date: midDate,
+                description: `${days} days`,
+                request_by: currentUser.staff_id,
+                time_from: "9:00 am",
+                time_to: "6:00 pm",
+                day_type: "Daily Entitled",
+                basic_allowance: basicSalary,
+                entitled_days: days,
+                total_month_days: totalMonthDays,
+                amount,
+                timesheet_entries: timesheetEntries
+            });
+            if (error) throw error;
+            await refreshAllClaimData();
+        }
+    }
+
     async function handleSendForApproval() {
         if (!currentClaim) return;
-
-        if (Number(currentClaim.total_amount || 0) <= 0) {
-            showToast("Please add at least one claim item before sending for approval.", "warning");
-            return;
-        }
 
         if (isClaimOverdue(currentClaim.claim_month, currentClaim.claim_year)) {
             showToast("Claims overdue more than 3 months strictly not allow to send for Approval.", "error");
@@ -1144,6 +1165,14 @@
         btn.disabled = true;
 
         try {
+            await syncTimesheetBeforeSubmit();
+
+            if (Number(currentClaim.total_amount || 0) <= 0) {
+                showToast("Please add at least one claim item before sending for approval.", "warning");
+                btn.disabled = false;
+                return;
+            }
+
             const { error } = await sb
                 .from("claims")
                 .update({
@@ -1155,7 +1184,7 @@
 
             if (error) throw error;
 
-            showToast("Claim sent for approval! Opening printable form...", "success");
+            showToast("Claim and timesheet sent for approval! Opening printable form...", "success");
             window.location.href = `profile-details.html?id=${encodeURIComponent(currentClaim.id)}&print=1`;
         } catch (err) {
             showToast(err.message || "Submission failed.", "error");
@@ -1216,19 +1245,6 @@
 
         // Daily Claims live preview, timesheet sync & submit
         document.getElementById("dailyEntitledDays").addEventListener("input", updateDailyAllowancePreview);
-        document.getElementById("dailyTsCalcMode").addEventListener("change", () => {
-            const calcDays = computeTimesheetDays();
-            if (document.getElementById("dailyTsAutoSync").checked) {
-                document.getElementById("dailyEntitledDays").value = calcDays;
-                updateDailyAllowancePreview();
-            }
-        });
-        document.getElementById("btnDailyApplyTs").addEventListener("click", () => {
-            const calcDays = computeTimesheetDays();
-            document.getElementById("dailyEntitledDays").value = calcDays;
-            updateDailyAllowancePreview();
-            showToast(`Applied ${calcDays} entitled days from timesheet.`, "info");
-        });
         document.getElementById("btnDailyDownloadTs").addEventListener("click", downloadDailyTimesheetCsv);
         document.getElementById("btnDailySubmit").addEventListener("click", saveDailyClaim);
         document.getElementById("btnDailyDelete").addEventListener("click", async () => {

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Web Claim Application - MY Intern Claims</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body class="login-page">
     <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 460px; width: 100%;">
         <span>Supabase is not configured yet. Configure your project URL &amp; Anon Key to sign in.</span>
@@ -27,7 +29,6 @@
         </form>
 
         <div class="login-footer-links">
-            <button type="button" id="btnFormerIntern">Former Intern at CTC?</button>
             <div class="login-sub-actions">
                 <button type="button" id="btnDemoIntern">Demo Intern</button>
                 <button type="button" id="btnDemoManager">Demo Manager</button>
@@ -46,7 +47,8 @@
             <form id="registerInternForm">
                 <div class="modal-body">
                     <p style="margin-top: 0; color: #4b5563;">
-                        If you are a former intern checking past claims or a new intern not yet registered in the portal, enter your details below to register or retrieve your profile.
+                        If you are a former intern checking past claims or a new intern not yet registered in the
+                        portal, enter your details below to register or retrieve your profile.
                     </p>
                     <div class="form-grid-2">
                         <div class="form-field">
@@ -62,16 +64,12 @@
                             <input type="text" id="regCompany" value="CTCMY">
                         </div>
                         <div class="form-field">
-                            <label for="regGdd">G/D/D</label>
-                            <input type="text" id="regGdd" value="TOWER-WP-FSKVDELL">
+                            <label for="regDepartment">Department Name</label>
+                            <input type="text" id="regDepartment" value="Information Technology">
                         </div>
                         <div class="form-field">
                             <label for="regManager">Approval Manager</label>
-                            <input type="text" id="regManager" value="Low Keng Hooi">
-                        </div>
-                        <div class="form-field">
-                            <label for="regPlCode">P&amp;L Code</label>
-                            <input type="text" id="regPlCode" value="PL98DE1SVS">
+                            <input type="text" id="regManager" value="Ahmad Faizal Bin Hassan">
                         </div>
                         <div class="form-field">
                             <label for="regSalary">Basic Salary (RM)</label>
@@ -117,7 +115,9 @@
             <form id="supabaseSetupForm">
                 <div class="modal-body">
                     <p style="margin-top: 0; color: #4b5563;">
-                        On Vercel, set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in Project Environment Variables. For local testing, you can also enter them here (saved in your browser) or in <code>js/config.js</code>.
+                        On Vercel, set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in Project
+                        Environment Variables. For local testing, you can also enter them here (saved in your browser)
+                        or in <code>js/config.js</code>.
                     </p>
                     <div class="form-field" style="margin-bottom: 10px;">
                         <label for="cfgSupabaseUrl">Supabase Project URL</label>
@@ -125,7 +125,8 @@
                     </div>
                     <div class="form-field">
                         <label for="cfgSupabaseKey">Supabase Anon Public Key</label>
-                        <textarea id="cfgSupabaseKey" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required></textarea>
+                        <textarea id="cfgSupabaseKey" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                            required></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -144,4 +145,5 @@
     <script src="js/auth.js"></script>
     <script src="js/login.js"></script>
 </body>
+
 </html>
