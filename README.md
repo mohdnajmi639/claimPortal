@@ -6,21 +6,20 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 
 - **Web Claim Application Login (`index.html`)**: Name + IC Number verification via Supabase RPC, plus **Former / New Intern Registration** and browser/Vercel Supabase setup support.
 - **Main Index (`main.html`)**:
-  - Common Functions: Apply Claims, Edit Claims/Cancellation, My Claims Profile, and Claims Approval/Verify/View (enabled for Immediate Superior / Approval Manager roles).
+  - Common Functions for Interns: Apply Claims, Edit Claims/Cancellation, My Claims Profile.
+  - Common Functions for Staff (Approval Manager / Finance Staff): Claims Approval/Verify/View and Manage Interns & Profiles (no personal claim options for staff).
   - Guides: Interactive **Internship Claim User Guide** and **Intern Timesheet - Daily Job Description** CSV generator.
 - **Apply Claims (`apply-claims.html`)**:
   - **Step 1**: Bank Name / Bank Account verification, Month & Year selection, duplicate claim protection.
   - **Step 2 Multi-Tab Workspace**:
-    1. **Reimbursement Claims** (Accommodation, Daily Allowance, Handphone charges with HP Operator toggle, Medical Fees, Office Stationery & Consumables, Postage, receipt upload).
+    1. **Reimbursement Claims** (Handphone charges with HP Operator toggle, Medical Fees, receipt upload).
     2. **Daily Claims** (`Basic Allowance / Days in Month × Entitled Days` + timesheet upload).
     3. **Overtime Claims** (Malaysia **Employment Act 1955** Non-shift Employee calculation: `ORP = Salary / 26`, `HRP = ORP / 8`, excludes rest time, supports Normal Day, Off Day, Rest Day, Public Holiday).
     4. **Mileage Claims** (`Car RM0.80/km`, `Motorcycle RM0.50/km`, `Public Transport`, Parking, Toll, receipt validation).
-    5. **Traveling Claims** (Destination, Transport, Accommodation, Meal, Other).
-    6. **Standby Allowance** (Date, Time From/To, Day Type, Hours, Allowance).
-    7. **To Approve/Print**: Claims Summary, 3-month overdue validation, and **Send for Approval/Print**.
+    5. **To Approve/Print**: Claims Summary, 3-month overdue validation, and **Send for Approval/Print**.
 - **Claims Amendment / Cancellation (`edit-claims.html`)**: Edit or cancel `Pending for Submission` / `New` drafts; view Rejected/Cancelled claims.
-- **My Claims Profile (`profile.html`) & Printable Details (`profile-details.html`)**: Yearly overview, approved total, itemized breakdown, supporting document links, and printable claim form with signature blocks.
-- **Claims Approval / Verify / View (`approval.html`)**: Superior/Manager queue to View, Verify, Approve, or Reject submitted claims.
+- **My Claims Profile (`profile.html`) & Printable Details (`profile-details.html`)**: Yearly overview, approved total, itemized breakdown, supporting document links, and printable claim form with Intern, Approval Manager, and Finance Staff signature blocks.
+- **Claims Approval / Verify / View (`approval.html`) & Intern Management (`interns.html`)**: Two-stage approval flow (Approval Manager → Finance Staff) and intern profile management.
 
 ---
 
@@ -66,12 +65,12 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 
 ## Demo Accounts (after running `supabase/seed.sql`)
 
-- **Intern**:
+- **Intern** (can apply, edit, and view own claims):
   - Name: `Muhammad Najmi Bin Ismady`
   - IC Number: `030514-10-1234`
-- **Immediate Superior (Approver)**:
-  - Name: `Lina Fadhilah Binti Umadi`
-  - IC Number: `880101-10-5678`
-- **Approval Manager (Admin)**:
+- **Approval Manager** (can manage interns and verify/approve claims to `Manager Approved`):
   - Name: `Low Keng Hooi`
   - IC Number: `800505-14-9999`
+- **Finance Staff** (can manage interns and give final approval `Approved` after Manager approval):
+  - Name: `Nurul Ain Binti Rahman`
+  - IC Number: `900312-10-4321`

@@ -1,6 +1,6 @@
 /**
  * Apply Claims Multi-Tab Workspace Logic
- * Supports all 6 claim categories + Summary / Send for Approval & Print
+ * Supports Reimbursement, Daily, Overtime, and Mileage claims + Summary / Send for Approval & Print
  */
 (function () {
     const {
@@ -22,12 +22,8 @@
     } = window.AppUtils;
 
     const REIMBURSEMENT_TYPES = [
-        "Accommodation",
-        "Daily Allowance",
         "Handphone charges",
-        "Medical Fees",
-        "Office Stationery and Consumables",
-        "Postage"
+        "Medical Fees"
     ];
 
     const HP_OPERATORS = [
@@ -52,22 +48,16 @@
     let sb = null;
     let currentUser = null;
     let currentClaim = null;
-    let chargeCodes = [];
-    let activeChargeCodeTargetId = null;
 
     let state = {
         reimbursements: [],
         daily: [],
         overtime: [],
         mileage: [],
-        traveling: [],
-        standby: [],
         editingId: {
             reimbursement: null,
             overtime: null,
-            mileage: null,
-            traveling: null,
-            standby: null
+            mileage: null
         }
     };
 
@@ -95,7 +85,6 @@
     function renderStep1Profile() {
         document.getElementById("s1Name").textContent = currentUser.full_name;
         document.getElementById("s1Gdd").textContent = currentUser.gdd || "-";
-        document.getElementById("s1Superior").textContent = currentUser.immediate_superior || "-";
         document.getElementById("s1Manager").textContent = currentUser.approval_manager || "-";
         document.getElementById("s1Salary").textContent = Number(currentUser.basic_salary || 0).toFixed(2);
         document.getElementById("s1Pl").textContent = currentUser.pl_code || "-";
@@ -112,7 +101,6 @@
     function renderStep2Header() {
         document.getElementById("s2Name").textContent = currentUser.full_name;
         document.getElementById("s2ClaimNo").textContent = currentClaim.claim_number;
-        document.getElementById("s2Superior").textContent = currentUser.immediate_superior || "-";
         document.getElementById("s2Manager").textContent = currentUser.approval_manager || "-";
         document.getElementById("s2MonthYear").textContent = `${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year}`;
 
@@ -145,42 +133,6 @@
         }
     }
 
-    async function loadChargeCodes() {
-        const { data } = await sb.from("charge_codes").select("*").eq("is_active", true).order("code");
-        chargeCodes = data || [];
-        const tbody = document.getElementById("chargeCodeListBody");
-        if (chargeCodes.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" class="empty-row">No charge codes configured.</td></tr>`;
-            return;
-        }
-        tbody.innerHTML = chargeCodes
-            .map(
-                (cc) => `
-            <tr>
-                <td><strong>${escapeHtml(cc.code)}</strong></td>
-                <td>${escapeHtml(cc.department)}</td>
-                <td>${escapeHtml(cc.description)}</td>
-                <td><button type="button" class="btn btn-primary btn-xs btn-pick-cc" data-code="${escapeHtml(cc.code)}">Select</button></td>
-            </tr>`
-            )
-            .join("");
-
-        tbody.querySelectorAll(".btn-pick-cc").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                if (activeChargeCodeTargetId) {
-                    const input = document.getElementById(activeChargeCodeTargetId);
-                    if (input) input.value = btn.dataset.code;
-                }
-                closeModal("chargeCodeModal");
-            });
-        });
-    }
-
-    function openChargeCodePicker(targetInputId) {
-        activeChargeCodeTargetId = targetInputId;
-        openModal("chargeCodeModal");
-    }
-
     async function refreshAllClaimData() {
         const claimId = currentClaim.id;
         const [
@@ -188,17 +140,13 @@
             { data: reimbs },
             { data: daily },
             { data: ot },
-            { data: mileage },
-            { data: travel },
-            { data: standby }
+            { data: mileage }
         ] = await Promise.all([
             sb.from("claims").select("*").eq("id", claimId).single(),
             sb.from("claim_reimbursements").select("*").eq("claim_id", claimId).order("created_at"),
             sb.from("claim_daily").select("*").eq("claim_id", claimId).order("created_at"),
             sb.from("claim_overtime").select("*").eq("claim_id", claimId).order("created_at"),
-            sb.from("claim_mileage").select("*").eq("claim_id", claimId).order("created_at"),
-            sb.from("claim_traveling").select("*").eq("claim_id", claimId).order("created_at"),
-            sb.from("claim_standby").select("*").eq("claim_id", claimId).order("created_at")
+            sb.from("claim_mileage").select("*").eq("claim_id", claimId).order("created_at")
         ]);
 
         if (claimRow) currentClaim = claimRow;
@@ -206,16 +154,12 @@
         state.daily = daily || [];
         state.overtime = ot || [];
         state.mileage = mileage || [];
-        state.traveling = travel || [];
-        state.standby = standby || [];
 
         renderStep2Header();
         renderReimbursementTable();
         renderDailyPanel();
         renderOvertimeTable();
         renderMileageTable();
-        renderTravelingTable();
-        renderStandbyTable();
         renderSummary();
     }
 
@@ -232,15 +176,14 @@
             const docCell = item.supp_doc_url
                 ? `<a href="${escapeHtml(item.supp_doc_url)}" target="_blank" rel="noopener">${escapeHtml(item.supp_doc_name || "View File")}</a>`
                 : escapeHtml(item.supp_doc_name || "-");
+            const hpCell = item.reimbursement_type === "Handphone charges" ? escapeHtml(item.hp_operator || "-") : "-";
             html += `
                 <tr>
                     <td class="text-center">${idx + 1}.</td>
                     <td>${formatDateMY(item.claim_date)}</td>
                     <td>${escapeHtml(item.reimbursement_type)}</td>
-                    <td>${escapeHtml(item.inter_dept_charge_code || "-")}</td>
-                    <td>${escapeHtml(item.project_code || "-")}</td>
                     <td>${escapeHtml(item.description)}</td>
-                    <td>${escapeHtml(item.hp_operator || "-")}</td>
+                    <td class="reimb-hp-cell">${hpCell}</td>
                     <td class="text-right">${formatCurrency(item.amount)}</td>
                     <td class="text-right">${formatCurrency(item.total_amount)}</td>
                     <td>${docCell}</td>
@@ -264,20 +207,13 @@
                         ${REIMBURSEMENT_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${selectedType === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
                     </select>
                 </td>
-                <td class="charge-code-cell">
-                    <input type="text" id="reimbCc" value="${escapeHtml(editingItem?.inter_dept_charge_code || "")}" placeholder="Charge Code">
-                    <div class="icon-actions-row">
-                        <button type="button" class="icon-btn" title="Lookup Charge Code" data-cc-pick="reimbCc">&#128269;</button>
-                        <button type="button" class="icon-btn" title="Clear" data-cc-clear="reimbCc">&#128465;</button>
-                    </div>
-                </td>
-                <td><input type="text" id="reimbProject" value="${escapeHtml(editingItem?.project_code || "")}" placeholder="Project"></td>
                 <td><input type="text" id="reimbDesc" value="${escapeHtml(editingItem?.description || "")}" placeholder="Description"></td>
-                <td>
-                    <select id="reimbHpOp" ${isHp ? "" : "disabled"}>
+                <td class="reimb-hp-cell">
+                    <select id="reimbHpOp" style="display: ${isHp ? "block" : "none"};">
                         <option value="">[Select HP Operator]</option>
                         ${HP_OPERATORS.map((op) => `<option value="${escapeHtml(op)}" ${editingItem?.hp_operator === op ? "selected" : ""}>${escapeHtml(op)}</option>`).join("")}
                     </select>
+                    <span id="reimbHpNa" style="display: ${isHp ? "none" : "inline"}; color: #6b7280;">-</span>
                 </td>
                 <td><input type="number" id="reimbAmount" step="0.01" min="0" value="${editingItem ? editingItem.amount : ""}" placeholder="0.00"></td>
                 <td><input type="text" id="reimbTotalInput" readonly value="${editingItem ? Number(editingItem.total_amount).toFixed(2) : ""}"></td>
@@ -300,19 +236,34 @@
         // Wire live events
         const typeSel = document.getElementById("reimbType");
         const hpSel = document.getElementById("reimbHpOp");
+        const hpNa = document.getElementById("reimbHpNa");
         const amtInput = document.getElementById("reimbAmount");
         const totInput = document.getElementById("reimbTotalInput");
 
-        typeSel.addEventListener("change", () => {
+        function syncHpColumnVisibility() {
             const val = typeSel.value;
-            document.getElementById("reimbDescLabel").textContent = val || "-";
+            const hasSavedHp = state.reimbursements.some((r) => r.reimbursement_type === "Handphone charges");
+            const showCol = val === "Handphone charges" || hasSavedHp;
+            document.getElementById("reimbHpHeader").style.display = showCol ? "" : "none";
+            document.getElementById("reimbFooterDescCell").colSpan = showCol ? 5 : 4;
+            tbody.querySelectorAll(".reimb-hp-cell").forEach((cell) => {
+                cell.style.display = showCol ? "" : "none";
+            });
             if (val === "Handphone charges") {
-                hpSel.disabled = false;
+                hpSel.style.display = "block";
+                hpNa.style.display = "none";
             } else {
                 hpSel.value = "";
-                hpSel.disabled = true;
+                hpSel.style.display = "none";
+                hpNa.style.display = "inline";
             }
+        }
+
+        typeSel.addEventListener("change", () => {
+            document.getElementById("reimbDescLabel").textContent = typeSel.value || "-";
+            syncHpColumnVisibility();
         });
+        syncHpColumnVisibility();
 
         amtInput.addEventListener("input", () => {
             const v = Number(amtInput.value) || 0;
@@ -320,10 +271,6 @@
         });
 
         document.getElementById("btnReimbSave").addEventListener("click", saveReimbursementRow);
-        tbody.querySelectorAll("[data-cc-pick]").forEach((b) => b.addEventListener("click", () => openChargeCodePicker(b.dataset.ccPick)));
-        tbody.querySelectorAll("[data-cc-clear]").forEach((b) => b.addEventListener("click", () => {
-            document.getElementById(b.dataset.ccClear).value = "";
-        }));
         tbody.querySelectorAll("[data-reimb-edit]").forEach((b) => b.addEventListener("click", () => {
             state.editingId.reimbursement = b.dataset.reimbEdit;
             renderReimbursementTable();
@@ -334,10 +281,8 @@
     async function saveReimbursementRow() {
         const claimDate = document.getElementById("reimbDate").value;
         const type = document.getElementById("reimbType").value;
-        const cc = document.getElementById("reimbCc").value.trim();
-        const project = document.getElementById("reimbProject").value.trim();
         const desc = document.getElementById("reimbDesc").value.trim();
-        const hpOp = document.getElementById("reimbHpOp").value;
+        const hpOp = type === "Handphone charges" ? document.getElementById("reimbHpOp").value : "";
         const amount = round2(document.getElementById("reimbAmount").value);
         const file = document.getElementById("reimbFile").files[0];
 
@@ -370,8 +315,6 @@
                 claim_id: currentClaim.id,
                 claim_date: claimDate,
                 reimbursement_type: type,
-                inter_dept_charge_code: cc,
-                project_code: project,
                 description: desc || type,
                 hp_operator: hpOp,
                 amount,
@@ -400,8 +343,165 @@
     }
 
     // =========================================================================
-    // 2. DAILY CLAIMS
+    // 2. DAILY CLAIMS & EMBEDDED INTERN TIMESHEET
     // =========================================================================
+    const TIMESHEET_STATUSES = [
+        { value: "Present", calendarWeight: 1, workingWeight: 1 },
+        { value: "Half Day", calendarWeight: 0.5, workingWeight: 0.5 },
+        { value: "Weekend (Paid)", calendarWeight: 1, workingWeight: 0 },
+        { value: "Public Holiday", calendarWeight: 1, workingWeight: 0 },
+        { value: "Medical Leave", calendarWeight: 1, workingWeight: 0 },
+        { value: "Annual Leave (Paid)", calendarWeight: 1, workingWeight: 0 },
+        { value: "Unpaid Leave / Absent", calendarWeight: 0, workingWeight: 0 },
+        { value: "Not Started / Ended", calendarWeight: 0, workingWeight: 0 }
+    ];
+
+    function buildDefaultTimesheetEntries(month, year, savedEntries) {
+        const days = getDaysInMonth(month, year);
+        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const savedMap = new Map();
+        if (Array.isArray(savedEntries)) {
+            savedEntries.forEach((e) => {
+                if (e && e.isoDate) savedMap.set(e.isoDate, e);
+            });
+        }
+
+        const startIso = currentUser.start_period ? String(currentUser.start_period).slice(0, 10) : "";
+        const endIso = currentUser.end_period ? String(currentUser.end_period).slice(0, 10) : "";
+
+        const entries = [];
+        for (let d = 1; d <= days; d++) {
+            const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const dt = new Date(year, month - 1, d);
+            const dayName = dayNames[dt.getDay()];
+            const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+
+            const saved = savedMap.get(isoDate);
+            let defaultStatus = isWeekend ? "Weekend (Paid)" : "Present";
+            if (startIso && isoDate < startIso) defaultStatus = "Not Started / Ended";
+            if (endIso && isoDate > endIso) defaultStatus = "Not Started / Ended";
+
+            entries.push({
+                isoDate,
+                displayDate: `${String(d).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`,
+                dayName,
+                status: saved?.status || defaultStatus,
+                description: saved?.description || ""
+            });
+        }
+        return entries;
+    }
+
+    function computeTimesheetDays() {
+        const mode = document.getElementById("dailyTsCalcMode").value;
+        const rows = document.querySelectorAll("#dailyTimesheetBody tr");
+        let totalDays = 0;
+        let presentCount = 0;
+        let unpaidCount = 0;
+
+        rows.forEach((tr) => {
+            const status = tr.querySelector(".daily-ts-status").value;
+            const cfg = TIMESHEET_STATUSES.find((s) => s.value === status) || { calendarWeight: 0, workingWeight: 0 };
+            const weight = mode === "working" ? cfg.workingWeight : cfg.calendarWeight;
+            totalDays += weight;
+            if (status === "Present") presentCount += 1;
+            else if (status === "Half Day") presentCount += 0.5;
+            if (status === "Unpaid Leave / Absent" || status === "Not Started / Ended") unpaidCount += 1;
+        });
+
+        const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
+        document.getElementById("dailyTsSummaryText").innerHTML =
+            `Calculated Entitled Days: <strong>${totalDays}</strong> / ${totalMonthDays} (Present: ${presentCount}, Unpaid/Out-of-Period: ${unpaidCount})`;
+        return totalDays;
+    }
+
+    function collectDailyTimesheetEntries() {
+        const entries = [];
+        document.querySelectorAll("#dailyTimesheetBody tr").forEach((tr) => {
+            entries.push({
+                isoDate: tr.dataset.isoDate,
+                displayDate: tr.children[0].textContent.trim(),
+                dayName: tr.children[1].textContent.trim(),
+                status: tr.querySelector(".daily-ts-status").value,
+                description: tr.querySelector(".daily-ts-desc").value.trim()
+            });
+        });
+        return entries;
+    }
+
+    function renderDailyTimesheet(existing) {
+        const entries = buildDefaultTimesheetEntries(
+            currentClaim.claim_month,
+            currentClaim.claim_year,
+            existing?.timesheet_entries
+        );
+        const tbody = document.getElementById("dailyTimesheetBody");
+        document.getElementById("dailyTimesheetSubtitle").textContent =
+            `${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year} — mark attendance & daily tasks to auto-calculate entitled days`;
+
+        tbody.innerHTML = entries
+            .map((e) => {
+                const isOff = e.status === "Weekend (Paid)" || e.status === "Not Started / Ended";
+                return `
+                    <tr data-iso-date="${escapeHtml(e.isoDate)}">
+                        <td>${escapeHtml(e.displayDate)}</td>
+                        <td>${escapeHtml(e.dayName)}</td>
+                        <td>
+                            <select class="daily-ts-status" style="width: 100%;">
+                                ${TIMESHEET_STATUSES.map(
+                                    (s) => `<option value="${escapeHtml(s.value)}" ${e.status === s.value ? "selected" : ""}>${escapeHtml(s.value)}</option>`
+                                ).join("")}
+                            </select>
+                        </td>
+                        <td>
+                            <input type="text" class="daily-ts-desc" style="width: 100%;" value="${escapeHtml(e.description)}" placeholder="${isOff ? "Rest day / Not active" : "Enter daily job description..."}">
+                        </td>
+                    </tr>`;
+            })
+            .join("");
+
+        tbody.querySelectorAll(".daily-ts-status").forEach((sel) => {
+            sel.addEventListener("change", () => {
+                const calcDays = computeTimesheetDays();
+                if (document.getElementById("dailyTsAutoSync").checked) {
+                    document.getElementById("dailyEntitledDays").value = calcDays;
+                    updateDailyAllowancePreview();
+                }
+            });
+        });
+
+        const calcDays = computeTimesheetDays();
+        if (!existing && document.getElementById("dailyTsAutoSync").checked) {
+            document.getElementById("dailyEntitledDays").value = calcDays;
+        }
+    }
+
+    function downloadDailyTimesheetCsv() {
+        const entries = collectDailyTimesheetEntries();
+        const lines = [
+            `"Intern Name","${currentUser.full_name.replace(/"/g, '""')}"`,
+            `"Staff ID","${currentUser.staff_id}"`,
+            `"Month","${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year}"`,
+            `"Approval Manager","${(currentUser.approval_manager || "").replace(/"/g, '""')}"`,
+            "",
+            `"Date","Day","Status","Daily Job Description"`
+        ];
+
+        entries.forEach((e) => {
+            lines.push(`"${e.displayDate}","${e.dayName}","${e.status}","${e.description.replace(/"/g, '""')}"`);
+        });
+
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `timesheet-${currentUser.staff_id}-${getMonthName(currentClaim.claim_month)}-${currentClaim.claim_year}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
     function renderDailyPanel() {
         const basicSalary = Number(currentUser.basic_salary || 1200);
         const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
@@ -423,6 +523,7 @@
         }
         delBtn.style.display = existing ? "inline-flex" : "none";
 
+        renderDailyTimesheet(existing);
         updateDailyAllowancePreview();
     }
 
@@ -446,6 +547,7 @@
 
         const existing = state.daily[0] || null;
         const file = document.getElementById("dailySuppDoc").files[0];
+        const timesheetEntries = collectDailyTimesheetEntries();
 
         try {
             let docInfo = {
@@ -472,7 +574,8 @@
                 amount,
                 supp_doc_name: docInfo.name,
                 supp_doc_path: docInfo.path,
-                supp_doc_url: docInfo.url
+                supp_doc_url: docInfo.url,
+                timesheet_entries: timesheetEntries
             };
 
             if (existing) {
@@ -483,7 +586,7 @@
                 if (error) throw error;
             }
 
-            showToast("Daily claim saved.", "success");
+            showToast("Daily claim and timesheet saved.", "success");
             document.getElementById("dailySuppDoc").value = "";
             await refreshAllClaimData();
         } catch (err) {
@@ -510,8 +613,6 @@
                     <td>${formatDateMY(item.claim_date)}</td>
                     <td>${escapeHtml(item.description)}</td>
                     <td>${escapeHtml(item.request_by)}</td>
-                    <td>${escapeHtml(item.inter_dept_charge_code || "-")}</td>
-                    <td>${escapeHtml(item.project_code || "-")}</td>
                     <td>${escapeHtml(item.time_from)}</td>
                     <td>${escapeHtml(item.time_to)}</td>
                     <td>${escapeHtml(item.day_type)}</td>
@@ -541,14 +642,6 @@
                 </td>
                 <td><input type="text" id="otDesc" value="${escapeHtml(editingItem?.description || "")}" placeholder="Task description"></td>
                 <td><input type="text" id="otRequestBy" value="${escapeHtml(editingItem?.request_by || "")}" placeholder="Requested by"></td>
-                <td class="charge-code-cell">
-                    <input type="text" id="otCc" value="${escapeHtml(editingItem?.inter_dept_charge_code || "")}" placeholder="Charge Code">
-                    <div class="icon-actions-row">
-                        <button type="button" class="icon-btn" data-cc-pick="otCc">&#128269;</button>
-                        <button type="button" class="icon-btn" data-cc-clear="otCc">&#128465;</button>
-                    </div>
-                </td>
-                <td><input type="text" id="otProject" value="${escapeHtml(editingItem?.project_code || "")}" placeholder="Project"></td>
                 <td>
                     <div class="time-picker-box">
                         <input type="number" id="otFromHr" min="1" max="12" value="${tFrom.hour}">
@@ -624,10 +717,6 @@
         });
 
         document.getElementById("btnOtSave").addEventListener("click", saveOvertimeRow);
-        tbody.querySelectorAll("[data-cc-pick]").forEach((b) => b.addEventListener("click", () => openChargeCodePicker(b.dataset.ccPick)));
-        tbody.querySelectorAll("[data-cc-clear]").forEach((b) => b.addEventListener("click", () => {
-            document.getElementById(b.dataset.ccClear).value = "";
-        }));
         tbody.querySelectorAll("[data-ot-edit]").forEach((b) => b.addEventListener("click", () => {
             state.editingId.overtime = b.dataset.otEdit;
             renderOvertimeTable();
@@ -666,8 +755,6 @@
         const claimDate = document.getElementById("otDate").value;
         const desc = document.getElementById("otDesc").value.trim();
         const reqBy = document.getElementById("otRequestBy").value.trim();
-        const cc = document.getElementById("otCc").value.trim();
-        const project = document.getElementById("otProject").value.trim();
         const { fromHour, fromMin, fromAmPm, toHour, toMin, toAmPm, dayType, restHours, basicSalary, calc } = getOtFormCalculation();
 
         if (!claimDate || !desc || !reqBy || !calc.valid || calc.hours <= 0) {
@@ -693,8 +780,6 @@
                 claim_date: claimDate,
                 description: desc,
                 request_by: reqBy,
-                inter_dept_charge_code: cc,
-                project_code: project,
                 time_from: format12Hour(fromHour, fromMin, fromAmPm),
                 time_to: format12Hour(toHour, toMin, toAmPm),
                 day_type: dayType,
@@ -744,8 +829,6 @@
                     <td class="text-center">${idx + 1}.</td>
                     <td>${formatDateMY(item.claim_date)}</td>
                     <td>${escapeHtml(item.vehicle_type)}</td>
-                    <td>${escapeHtml(item.inter_dept_charge_code || "-")}</td>
-                    <td>${escapeHtml(item.project_code || "-")}</td>
                     <td>${escapeHtml(item.route_from)}</td>
                     <td>${escapeHtml(item.route_to)}</td>
                     <td>${escapeHtml(item.purpose)}</td>
@@ -775,14 +858,6 @@
                         ${VEHICLE_TYPES.map((v) => `<option value="${v.label}" ${selectedVehicle === v.label ? "selected" : ""}>${v.label}</option>`).join("")}
                     </select>
                 </td>
-                <td class="charge-code-cell">
-                    <input type="text" id="milCc" value="${escapeHtml(editingItem?.inter_dept_charge_code || "")}" placeholder="Charge Code">
-                    <div class="icon-actions-row">
-                        <button type="button" class="icon-btn" data-cc-pick="milCc">&#128269;</button>
-                        <button type="button" class="icon-btn" data-cc-clear="milCc">&#128465;</button>
-                    </div>
-                </td>
-                <td><input type="text" id="milProject" value="${escapeHtml(editingItem?.project_code || "")}" placeholder="Project"></td>
                 <td><input type="text" id="milFrom" value="${escapeHtml(editingItem?.route_from || "")}" placeholder="From"></td>
                 <td><input type="text" id="milTo" value="${escapeHtml(editingItem?.route_to || "")}" placeholder="To"></td>
                 <td><input type="text" id="milPurpose" value="${escapeHtml(editingItem?.purpose || "")}" placeholder="Purpose"></td>
@@ -843,10 +918,6 @@
         [kmEl, parkEl, tollEl, pubEl].forEach((el) => el.addEventListener("input", updateMileagePreview));
 
         document.getElementById("btnMilSave").addEventListener("click", saveMileageRow);
-        tbody.querySelectorAll("[data-cc-pick]").forEach((b) => b.addEventListener("click", () => openChargeCodePicker(b.dataset.ccPick)));
-        tbody.querySelectorAll("[data-cc-clear]").forEach((b) => b.addEventListener("click", () => {
-            document.getElementById(b.dataset.ccClear).value = "";
-        }));
         tbody.querySelectorAll("[data-mil-edit]").forEach((b) => b.addEventListener("click", () => {
             state.editingId.mileage = b.dataset.milEdit;
             renderMileageTable();
@@ -871,8 +942,6 @@
 
     async function saveMileageRow() {
         const claimDate = document.getElementById("milDate").value;
-        const cc = document.getElementById("milCc").value.trim();
-        const project = document.getElementById("milProject").value.trim();
         const from = document.getElementById("milFrom").value.trim();
         const to = document.getElementById("milTo").value.trim();
         const purpose = document.getElementById("milPurpose").value.trim();
@@ -905,8 +974,6 @@
                 claim_id: currentClaim.id,
                 claim_date: claimDate,
                 vehicle_type: vehicle,
-                inter_dept_charge_code: cc,
-                project_code: project,
                 route_from: from,
                 route_to: to,
                 purpose,
@@ -940,322 +1007,18 @@
     }
 
     // =========================================================================
-    // 5. TRAVELING CLAIMS
-    // =========================================================================
-    function renderTravelingTable() {
-        const tbody = document.getElementById("travelTableBody");
-        const editingItem = state.traveling.find((r) => r.id === state.editingId.traveling);
-        let html = "";
-
-        state.traveling.forEach((item, idx) => {
-            if (item.id === state.editingId.traveling) return;
-            const docCell = item.supp_doc_url
-                ? `<a href="${escapeHtml(item.supp_doc_url)}" target="_blank" rel="noopener">${escapeHtml(item.supp_doc_name || "View")}</a>`
-                : escapeHtml(item.supp_doc_name || "-");
-            html += `
-                <tr>
-                    <td class="text-center">${idx + 1}.</td>
-                    <td>${formatDateMY(item.claim_date)}</td>
-                    <td>${escapeHtml(item.destination)}</td>
-                    <td>${escapeHtml(item.inter_dept_charge_code || "-")}</td>
-                    <td>${escapeHtml(item.project_code || "-")}</td>
-                    <td>${escapeHtml(item.purpose)}</td>
-                    <td class="text-right">${formatCurrency(item.transport_amount)}</td>
-                    <td class="text-right">${formatCurrency(item.accommodation_amount)}</td>
-                    <td class="text-right">${formatCurrency(item.meal_amount)}</td>
-                    <td class="text-right">${formatCurrency(item.other_amount)}</td>
-                    <td class="text-right">${formatCurrency(item.total_amount)}</td>
-                    <td>${docCell}</td>
-                    <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline btn-xs" data-trv-edit="${item.id}">Edit</button></td>
-                    <td class="text-center"><button type="button" class="btn btn-danger btn-xs" data-trv-del="${item.id}">Delete</button></td>
-                </tr>`;
-        });
-
-        const nextIdx = editingItem ? state.traveling.findIndex((r) => r.id === editingItem.id) + 1 : state.traveling.length + 1;
-        html += `
-            <tr style="background: #f8fbff;">
-                <td class="text-center">${nextIdx}.</td>
-                <td><input type="date" id="trvDate" value="${editingItem ? editingItem.claim_date : defaultDateForClaim()}"></td>
-                <td><input type="text" id="trvDest" value="${escapeHtml(editingItem?.destination || "")}" placeholder="e.g. Penang / JB"></td>
-                <td class="charge-code-cell">
-                    <input type="text" id="trvCc" value="${escapeHtml(editingItem?.inter_dept_charge_code || "")}" placeholder="Charge Code">
-                    <div class="icon-actions-row">
-                        <button type="button" class="icon-btn" data-cc-pick="trvCc">&#128269;</button>
-                        <button type="button" class="icon-btn" data-cc-clear="trvCc">&#128465;</button>
-                    </div>
-                </td>
-                <td><input type="text" id="trvProject" value="${escapeHtml(editingItem?.project_code || "")}" placeholder="Project"></td>
-                <td><input type="text" id="trvPurpose" value="${escapeHtml(editingItem?.purpose || "")}" placeholder="Purpose"></td>
-                <td><input type="number" id="trvTrans" step="0.01" min="0" value="${editingItem ? editingItem.transport_amount : ""}" placeholder="0.00"></td>
-                <td><input type="number" id="trvAccom" step="0.01" min="0" value="${editingItem ? editingItem.accommodation_amount : ""}" placeholder="0.00"></td>
-                <td><input type="number" id="trvMeal" step="0.01" min="0" value="${editingItem ? editingItem.meal_amount : ""}" placeholder="0.00"></td>
-                <td><input type="number" id="trvOther" step="0.01" min="0" value="${editingItem ? editingItem.other_amount : ""}" placeholder="0.00"></td>
-                <td><input type="text" id="trvTotalInput" readonly value="${editingItem ? Number(editingItem.total_amount).toFixed(2) : ""}"></td>
-                <td class="file-upload-cell">
-                    <input type="file" id="trvFile" accept=".pdf,.png,.jpg,.jpeg">
-                    ${editingItem?.supp_doc_name ? `<div class="uploaded-file-tag">Saved: ${escapeHtml(editingItem.supp_doc_name)}</div>` : ""}
-                </td>
-                <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
-                <td class="text-center" colspan="2">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnTrvSave">${editingItem ? "Update" : "Save"}</button>
-                </td>
-            </tr>`;
-
-        tbody.innerHTML = html;
-
-        const sum = state.traveling.reduce((acc, r) => acc + Number(r.total_amount || 0), 0);
-        document.getElementById("travelTotalCell").textContent = formatCurrency(sum);
-
-        ["trvTrans", "trvAccom", "trvMeal", "trvOther"].forEach((id) => {
-            document.getElementById(id).addEventListener("input", () => {
-                const total = round2(
-                    (Number(document.getElementById("trvTrans").value) || 0) +
-                    (Number(document.getElementById("trvAccom").value) || 0) +
-                    (Number(document.getElementById("trvMeal").value) || 0) +
-                    (Number(document.getElementById("trvOther").value) || 0)
-                );
-                document.getElementById("trvTotalInput").value = total > 0 ? total.toFixed(2) : "";
-            });
-        });
-
-        document.getElementById("btnTrvSave").addEventListener("click", saveTravelingRow);
-        tbody.querySelectorAll("[data-cc-pick]").forEach((b) => b.addEventListener("click", () => openChargeCodePicker(b.dataset.ccPick)));
-        tbody.querySelectorAll("[data-cc-clear]").forEach((b) => b.addEventListener("click", () => {
-            document.getElementById(b.dataset.ccClear).value = "";
-        }));
-        tbody.querySelectorAll("[data-trv-edit]").forEach((b) => b.addEventListener("click", () => {
-            state.editingId.traveling = b.dataset.trvEdit;
-            renderTravelingTable();
-        }));
-        tbody.querySelectorAll("[data-trv-del]").forEach((b) => b.addEventListener("click", () => deleteLineItem("claim_traveling", b.dataset.trvDel)));
-    }
-
-    async function saveTravelingRow() {
-        const claimDate = document.getElementById("trvDate").value;
-        const dest = document.getElementById("trvDest").value.trim();
-        const cc = document.getElementById("trvCc").value.trim();
-        const project = document.getElementById("trvProject").value.trim();
-        const purpose = document.getElementById("trvPurpose").value.trim();
-        const trans = round2(document.getElementById("trvTrans").value || 0);
-        const accom = round2(document.getElementById("trvAccom").value || 0);
-        const meal = round2(document.getElementById("trvMeal").value || 0);
-        const other = round2(document.getElementById("trvOther").value || 0);
-        const total = round2(trans + accom + meal + other);
-
-        if (!claimDate || !dest || !purpose || total <= 0) {
-            showToast("Please fill Date, Destination, Purpose, and at least one amount.", "warning");
-            return;
-        }
-
-        const editingItem = state.traveling.find((r) => r.id === state.editingId.traveling);
-        const file = document.getElementById("trvFile").files[0];
-
-        try {
-            let docInfo = {
-                name: editingItem?.supp_doc_name || "",
-                path: editingItem?.supp_doc_path || "",
-                url: editingItem?.supp_doc_url || ""
-            };
-            if (file) {
-                docInfo = await window.AppSupabase.uploadSupportingDocument(file, currentClaim.id, "traveling");
-            }
-
-            const payload = {
-                claim_id: currentClaim.id,
-                claim_date: claimDate,
-                destination: dest,
-                inter_dept_charge_code: cc,
-                project_code: project,
-                purpose,
-                transport_amount: trans,
-                accommodation_amount: accom,
-                meal_amount: meal,
-                other_amount: other,
-                total_amount: total,
-                supp_doc_name: docInfo.name,
-                supp_doc_path: docInfo.path,
-                supp_doc_url: docInfo.url
-            };
-
-            if (editingItem) {
-                const { error } = await sb.from("claim_traveling").update(payload).eq("id", editingItem.id);
-                if (error) throw error;
-                state.editingId.traveling = null;
-                showToast("Traveling item updated.", "success");
-            } else {
-                const { error } = await sb.from("claim_traveling").insert(payload);
-                if (error) throw error;
-                showToast("Traveling item saved.", "success");
-            }
-
-            await refreshAllClaimData();
-        } catch (err) {
-            showToast(err.message || "Failed to save traveling item.", "error");
-        }
-    }
-
-    // =========================================================================
-    // 6. STANDBY ALLOWANCE
-    // =========================================================================
-    function renderStandbyTable() {
-        const tbody = document.getElementById("standbyTableBody");
-        const editingItem = state.standby.find((r) => r.id === state.editingId.standby);
-        let html = "";
-
-        state.standby.forEach((item, idx) => {
-            if (item.id === state.editingId.standby) return;
-            const docCell = item.supp_doc_url
-                ? `<a href="${escapeHtml(item.supp_doc_url)}" target="_blank" rel="noopener">${escapeHtml(item.supp_doc_name || "View")}</a>`
-                : escapeHtml(item.supp_doc_name || "-");
-            html += `
-                <tr>
-                    <td class="text-center">${idx + 1}.</td>
-                    <td>${formatDateMY(item.claim_date)}</td>
-                    <td>${escapeHtml(item.inter_dept_charge_code || "-")}</td>
-                    <td>${escapeHtml(item.project_code || "-")}</td>
-                    <td>${escapeHtml(item.description)}</td>
-                    <td>${escapeHtml(item.time_from)}</td>
-                    <td>${escapeHtml(item.time_to)}</td>
-                    <td>${escapeHtml(item.day_type)}</td>
-                    <td class="text-right">${Number(item.no_of_hrs).toFixed(2)}</td>
-                    <td class="text-right">${formatCurrency(item.amount)}</td>
-                    <td>${docCell}</td>
-                    <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline btn-xs" data-sb-edit="${item.id}">Edit</button></td>
-                    <td class="text-center"><button type="button" class="btn btn-danger btn-xs" data-sb-del="${item.id}">Delete</button></td>
-                </tr>`;
-        });
-
-        const nextIdx = editingItem ? state.standby.findIndex((r) => r.id === editingItem.id) + 1 : state.standby.length + 1;
-        html += `
-            <tr style="background: #f8fbff;">
-                <td class="text-center">${nextIdx}.</td>
-                <td><input type="date" id="sbDate" value="${editingItem ? editingItem.claim_date : defaultDateForClaim()}"></td>
-                <td class="charge-code-cell">
-                    <input type="text" id="sbCc" value="${escapeHtml(editingItem?.inter_dept_charge_code || "")}" placeholder="Charge Code">
-                    <div class="icon-actions-row">
-                        <button type="button" class="icon-btn" data-cc-pick="sbCc">&#128269;</button>
-                        <button type="button" class="icon-btn" data-cc-clear="sbCc">&#128465;</button>
-                    </div>
-                </td>
-                <td><input type="text" id="sbProject" value="${escapeHtml(editingItem?.project_code || "")}" placeholder="Project"></td>
-                <td><input type="text" id="sbDesc" value="${escapeHtml(editingItem?.description || "")}" placeholder="Standby duty description"></td>
-                <td><input type="text" id="sbFrom" value="${escapeHtml(editingItem?.time_from || "6:00 pm")}" placeholder="e.g. 6:00 pm"></td>
-                <td><input type="text" id="sbTo" value="${escapeHtml(editingItem?.time_to || "8:00 am")}" placeholder="e.g. 8:00 am"></td>
-                <td>
-                    <select id="sbDayType">
-                        ${DAY_TYPES.map((d) => `<option value="${d}" ${(editingItem?.day_type || "Normal Day") === d ? "selected" : ""}>${d}</option>`).join("")}
-                    </select>
-                </td>
-                <td><input type="number" id="sbHrs" step="0.5" min="0" value="${editingItem ? editingItem.no_of_hrs : ""}" placeholder="0"></td>
-                <td><input type="number" id="sbAmount" step="0.01" min="0" value="${editingItem ? editingItem.amount : ""}" placeholder="0.00"></td>
-                <td class="file-upload-cell">
-                    <input type="file" id="sbFile" accept=".pdf,.png,.jpg,.jpeg">
-                    ${editingItem?.supp_doc_name ? `<div class="uploaded-file-tag">Saved: ${escapeHtml(editingItem.supp_doc_name)}</div>` : ""}
-                </td>
-                <td class="text-center" style="color: #b45309; font-weight: 700;">&#10004;</td>
-                <td class="text-center" colspan="2">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnSbSave">${editingItem ? "Update" : "Save"}</button>
-                </td>
-            </tr>`;
-
-        tbody.innerHTML = html;
-
-        const sum = state.standby.reduce((acc, r) => acc + Number(r.amount || 0), 0);
-        document.getElementById("standbyTotalCell").textContent = formatCurrency(sum);
-
-        document.getElementById("btnSbSave").addEventListener("click", saveStandbyRow);
-        tbody.querySelectorAll("[data-cc-pick]").forEach((b) => b.addEventListener("click", () => openChargeCodePicker(b.dataset.ccPick)));
-        tbody.querySelectorAll("[data-cc-clear]").forEach((b) => b.addEventListener("click", () => {
-            document.getElementById(b.dataset.ccClear).value = "";
-        }));
-        tbody.querySelectorAll("[data-sb-edit]").forEach((b) => b.addEventListener("click", () => {
-            state.editingId.standby = b.dataset.sbEdit;
-            renderStandbyTable();
-        }));
-        tbody.querySelectorAll("[data-sb-del]").forEach((b) => b.addEventListener("click", () => deleteLineItem("claim_standby", b.dataset.sbDel)));
-    }
-
-    async function saveStandbyRow() {
-        const claimDate = document.getElementById("sbDate").value;
-        const cc = document.getElementById("sbCc").value.trim();
-        const project = document.getElementById("sbProject").value.trim();
-        const desc = document.getElementById("sbDesc").value.trim();
-        const timeFrom = document.getElementById("sbFrom").value.trim();
-        const timeTo = document.getElementById("sbTo").value.trim();
-        const dayType = document.getElementById("sbDayType").value;
-        const hrs = round2(document.getElementById("sbHrs").value || 0);
-        const amount = round2(document.getElementById("sbAmount").value || 0);
-
-        if (!claimDate || !desc || amount <= 0) {
-            showToast("Please fill Date, Description, and Allowance Amount.", "warning");
-            return;
-        }
-
-        const editingItem = state.standby.find((r) => r.id === state.editingId.standby);
-        const file = document.getElementById("sbFile").files[0];
-
-        try {
-            let docInfo = {
-                name: editingItem?.supp_doc_name || "",
-                path: editingItem?.supp_doc_path || "",
-                url: editingItem?.supp_doc_url || ""
-            };
-            if (file) {
-                docInfo = await window.AppSupabase.uploadSupportingDocument(file, currentClaim.id, "standby");
-            }
-
-            const payload = {
-                claim_id: currentClaim.id,
-                claim_date: claimDate,
-                inter_dept_charge_code: cc,
-                project_code: project,
-                description: desc,
-                time_from: timeFrom,
-                time_to: timeTo,
-                day_type: dayType,
-                no_of_hrs: hrs,
-                amount,
-                supp_doc_name: docInfo.name,
-                supp_doc_path: docInfo.path,
-                supp_doc_url: docInfo.url
-            };
-
-            if (editingItem) {
-                const { error } = await sb.from("claim_standby").update(payload).eq("id", editingItem.id);
-                if (error) throw error;
-                state.editingId.standby = null;
-                showToast("Standby item updated.", "success");
-            } else {
-                const { error } = await sb.from("claim_standby").insert(payload);
-                if (error) throw error;
-                showToast("Standby item saved.", "success");
-            }
-
-            await refreshAllClaimData();
-        } catch (err) {
-            showToast(err.message || "Failed to save standby item.", "error");
-        }
-    }
-
-    // =========================================================================
-    // 7. SUMMARY & SHARED HELPERS
+    // 5. SUMMARY & SHARED HELPERS
     // =========================================================================
     function renderSummary() {
         if (!currentClaim) return;
         const reimb = Number(currentClaim.reimbursement_total || 0);
         const dailyOt = Number(currentClaim.daily_total || 0) + Number(currentClaim.overtime_total || 0);
         const mileage = Number(currentClaim.mileage_total || 0);
-        const travel = Number(currentClaim.traveling_total || 0);
-        const standby = Number(currentClaim.standby_total || 0);
         const grand = Number(currentClaim.total_amount || 0);
 
         document.getElementById("sumReimb").textContent = formatCurrency(reimb);
         document.getElementById("sumDailyOt").textContent = formatCurrency(dailyOt);
         document.getElementById("sumMileage").textContent = formatCurrency(mileage);
-        document.getElementById("sumTravel").textContent = formatCurrency(travel);
-        document.getElementById("sumStandby").textContent = formatCurrency(standby);
         document.getElementById("sumGrandTotal").textContent = formatCurrency(grand);
 
         const overdue = isClaimOverdue(currentClaim.claim_month, currentClaim.claim_year);
@@ -1401,7 +1164,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
-        currentUser = window.AppAuth.requireAuth();
+        currentUser = window.AppAuth.requireIntern();
         if (!currentUser) return;
         window.AppAuth.renderHeaderUser();
 
@@ -1411,8 +1174,6 @@
             window.location.href = "index.html";
             return;
         }
-
-        await loadChargeCodes();
 
         const params = new URLSearchParams(window.location.search);
         const editClaimId = params.get("claimId");
@@ -1453,8 +1214,22 @@
             btn.addEventListener("click", () => switchTab(btn.dataset.tab));
         });
 
-        // Daily Claims live preview & submit
+        // Daily Claims live preview, timesheet sync & submit
         document.getElementById("dailyEntitledDays").addEventListener("input", updateDailyAllowancePreview);
+        document.getElementById("dailyTsCalcMode").addEventListener("change", () => {
+            const calcDays = computeTimesheetDays();
+            if (document.getElementById("dailyTsAutoSync").checked) {
+                document.getElementById("dailyEntitledDays").value = calcDays;
+                updateDailyAllowancePreview();
+            }
+        });
+        document.getElementById("btnDailyApplyTs").addEventListener("click", () => {
+            const calcDays = computeTimesheetDays();
+            document.getElementById("dailyEntitledDays").value = calcDays;
+            updateDailyAllowancePreview();
+            showToast(`Applied ${calcDays} entitled days from timesheet.`, "info");
+        });
+        document.getElementById("btnDailyDownloadTs").addEventListener("click", downloadDailyTimesheetCsv);
         document.getElementById("btnDailySubmit").addEventListener("click", saveDailyClaim);
         document.getElementById("btnDailyDelete").addEventListener("click", async () => {
             if (state.daily[0]) await deleteLineItem("claim_daily", state.daily[0].id);
@@ -1464,8 +1239,6 @@
         document.getElementById("btnReimbClear").addEventListener("click", () => clearCategory("claim_reimbursements", "Reimbursement Claims"));
         document.getElementById("btnOtClear").addEventListener("click", () => clearCategory("claim_overtime", "Overtime Claims"));
         document.getElementById("btnMileageClear").addEventListener("click", () => clearCategory("claim_mileage", "Mileage Claims"));
-        document.getElementById("btnTravelClear").addEventListener("click", () => clearCategory("claim_traveling", "Traveling Claims"));
-        document.getElementById("btnStandbyClear").addEventListener("click", () => clearCategory("claim_standby", "Standby Allowance"));
 
         // Send for Approval/Print
         document.getElementById("btnSendForApproval").addEventListener("click", handleSendForApproval);

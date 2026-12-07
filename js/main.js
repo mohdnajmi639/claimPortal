@@ -59,7 +59,7 @@
         const lines = [
             `"Intern Name","${user.full_name.replace(/"/g, '""')}"`,
             `"Staff ID","${user.staff_id}"`,
-            `"Superior","${user.immediate_superior}"`,
+            `"Approval Manager","${user.approval_manager || ""}"`,
             "",
             `"Date","Day","Status","Daily Job Description"`
         ];
@@ -91,10 +91,19 @@
         const refreshed = await window.AppAuth.refreshSessionProfile();
         const activeUser = refreshed || user;
 
-        // Enable Claims Approval/Verify/View for approver & admin roles
-        const approvalLi = document.getElementById("approvalMenuItem");
-        if (approvalLi && (activeUser.role === "approver" || activeUser.role === "admin")) {
-            approvalLi.innerHTML = `<a href="approval.html">Claims Approval/ Verify/ View</a>`;
+        // Staff (Approval Manager / Finance Staff): hide intern-only claim menus & expose management tools
+        if (window.AppAuth.isStaffRole(activeUser)) {
+            document.querySelectorAll(".intern-only-menu").forEach((el) => el.remove());
+            const list = document.getElementById("commonFunctionsList");
+            const approvalLi = document.getElementById("approvalMenuItem");
+            if (approvalLi) {
+                approvalLi.innerHTML = `<a href="approval.html">Claims Approval/ Verify/ View</a>`;
+            }
+            if (list) {
+                const manageLi = document.createElement("li");
+                manageLi.innerHTML = `<a href="interns.html">Manage Interns &amp; Profiles</a>`;
+                list.appendChild(manageLi);
+            }
         }
 
         document.getElementById("linkUserGuide").addEventListener("click", (e) => {

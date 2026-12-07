@@ -748,6 +748,48 @@ input.readonly-light {
     background: #ffffff;
 }
 
+.daily-layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 460px) 1fr;
+    gap: 18px;
+    align-items: start;
+}
+
+@media (max-width: 1024px) {
+    .daily-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.daily-timesheet-box {
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 14px 16px;
+    background: #f8fbff;
+}
+
+.daily-timesheet-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.daily-timesheet-scroll {
+    max-height: 410px;
+    overflow-y: auto;
+    border: 1px solid var(--border-table);
+    background: #ffffff;
+}
+
+.daily-timesheet-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
 .daily-box-header {
     display: flex;
     justify-content: space-between;

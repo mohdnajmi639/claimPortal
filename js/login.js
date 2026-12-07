@@ -58,6 +58,9 @@
             });
 
             if (error) {
+                if (error.message && error.message.includes("schema cache")) {
+                    throw new Error("Supabase database schema is not initialized yet. Run supabase/schema.sql (and seed.sql) in your Supabase SQL Editor, then retry.");
+                }
                 throw new Error(error.message);
             }
 
@@ -97,7 +100,6 @@
                 p_company: document.getElementById("regCompany").value.trim(),
                 p_gdd: document.getElementById("regGdd").value.trim(),
                 p_pl_code: document.getElementById("regPlCode").value.trim(),
-                p_immediate_superior: document.getElementById("regSuperior").value.trim(),
                 p_approval_manager: document.getElementById("regManager").value.trim(),
                 p_basic_salary: Number(document.getElementById("regSalary").value) || 1200,
                 p_start_period: document.getElementById("regStart").value || null,
@@ -151,10 +153,6 @@
             openModal("formerInternModal");
         });
 
-        document.getElementById("btnOpenSupabaseModal").addEventListener("click", () => {
-            openModal("supabaseSetupModal");
-        });
-
         document.getElementById("btnOpenSetupBanner").addEventListener("click", () => {
             openModal("supabaseSetupModal");
         });
@@ -164,9 +162,14 @@
             document.getElementById("loginIc").value = "030514-10-1234";
         });
 
-        document.getElementById("btnDemoApprover").addEventListener("click", () => {
-            document.getElementById("loginName").value = "Lina Fadhilah Binti Umadi";
-            document.getElementById("loginIc").value = "880101-10-5678";
+        document.getElementById("btnDemoManager").addEventListener("click", () => {
+            document.getElementById("loginName").value = "Low Keng Hooi";
+            document.getElementById("loginIc").value = "800505-14-9999";
+        });
+
+        document.getElementById("btnDemoFinance").addEventListener("click", () => {
+            document.getElementById("loginName").value = "Nurul Ain Binti Rahman";
+            document.getElementById("loginIc").value = "900312-10-4321";
         });
 
         document.getElementById("supabaseSetupForm").addEventListener("submit", async (e) => {

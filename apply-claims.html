@@ -26,10 +26,6 @@
                         <span class="info-value" id="s1Gdd">-</span>
                     </div>
                     <div class="info-row">
-                        <span class="info-label">Immediate Superior :</span>
-                        <span class="info-value" id="s1Superior">-</span>
-                    </div>
-                    <div class="info-row">
                         <span class="info-label">Approval Manager :</span>
                         <span class="info-value" id="s1Manager">-</span>
                     </div>
@@ -102,10 +98,6 @@
                         <span class="info-value" id="s2ClaimNo">-</span>
                     </div>
                     <div class="info-row">
-                        <span class="info-label">Immediate Superior :</span>
-                        <span class="info-value" id="s2Superior">-</span>
-                    </div>
-                    <div class="info-row">
                         <span class="info-label">Approval Manager :</span>
                         <span class="info-value" id="s2Manager">-</span>
                     </div>
@@ -133,8 +125,6 @@
                 <button type="button" class="claim-tab-btn" data-tab="daily">Daily Claims</button>
                 <button type="button" class="claim-tab-btn" data-tab="overtime">Overtime Claims</button>
                 <button type="button" class="claim-tab-btn" data-tab="mileage">Mileage Claims</button>
-                <button type="button" class="claim-tab-btn" data-tab="traveling">Traveling Claims</button>
-                <button type="button" class="claim-tab-btn" data-tab="standby">Standby Allowance</button>
                 <button type="button" class="claim-tab-btn" data-tab="summary">To Approve/Print</button>
                 <button type="button" class="claim-tab-btn exit-tab" data-tab="exit">Exit</button>
             </div>
@@ -153,10 +143,8 @@
                                 <th style="width: 32px;">#</th>
                                 <th style="width: 120px;">Date(dd/mm/yyyy)</th>
                                 <th style="width: 165px;">Reimbursement Type</th>
-                                <th style="width: 110px;">Inter-Dept Charge Code</th>
-                                <th style="width: 95px;">Project Code</th>
-                                <th style="min-width: 160px;">Description</th>
-                                <th style="width: 135px;">HP Operator</th>
+                                <th style="min-width: 180px;">Description</th>
+                                <th style="width: 135px; display: none;" id="reimbHpHeader">HP Operator</th>
                                 <th style="width: 90px;">Amount (RM)</th>
                                 <th style="width: 90px;">Total Amount (RM)</th>
                                 <th style="width: 155px;">Supp. Doc</th>
@@ -168,7 +156,7 @@
                         <tbody id="reimbTableBody"></tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="7">Claims Desc. : <span id="reimbDescLabel">-</span></td>
+                                <td colspan="4" id="reimbFooterDescCell">Claims Desc. : <span id="reimbDescLabel">-</span></td>
                                 <td class="text-right">Total:</td>
                                 <td class="text-right" id="reimbTotalCell">0.00</td>
                                 <td colspan="4"></td>
@@ -184,37 +172,78 @@
             <!-- TAB 2: Daily Claims -->
             <div class="tab-panel" id="panel-daily" style="display: none;">
                 <h2 class="section-subheading">Daily Claims</h2>
-                <div class="daily-claim-box">
-                    <div class="daily-box-header">
-                        <span>Day Type</span>
-                        <span>Day</span>
-                    </div>
-                    <div class="daily-form-row">
-                        <label for="dailyBasicAllowance">Basic Allowance</label>
-                        <input type="text" id="dailyBasicAllowance" class="readonly-light text-right" readonly>
-                    </div>
-                    <div class="daily-form-row">
-                        <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
-                        <input type="number" id="dailyEntitledDays" min="0" step="0.5" placeholder="e.g. 29">
-                    </div>
-                    <div class="daily-form-row">
-                        <label for="dailyTotalMonthDays">Total Day of the Month</label>
-                        <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
-                    </div>
-                    <div class="daily-form-row">
-                        <label for="dailySuppDoc">Upload File</label>
-                        <div>
-                            <input type="file" id="dailySuppDoc" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.doc,.docx">
-                            <div id="dailyExistingFile" class="uploaded-file-tag"></div>
+                <div class="daily-layout">
+                    <div class="daily-claim-box">
+                        <div class="daily-box-header">
+                            <span>Day Type</span>
+                            <span>Day</span>
+                        </div>
+                        <div class="daily-form-row">
+                            <label for="dailyBasicAllowance">Basic Allowance</label>
+                            <input type="text" id="dailyBasicAllowance" class="readonly-light text-right" readonly>
+                        </div>
+                        <div class="daily-form-row">
+                            <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
+                            <input type="number" id="dailyEntitledDays" min="0" step="0.5" placeholder="e.g. 29">
+                        </div>
+                        <div class="daily-form-row">
+                            <label for="dailyTotalMonthDays">Total Day of the Month</label>
+                            <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
+                        </div>
+                        <div class="daily-form-row">
+                            <label for="dailySuppDoc">Upload File</label>
+                            <div>
+                                <input type="file" id="dailySuppDoc" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.doc,.docx">
+                                <div id="dailyExistingFile" class="uploaded-file-tag"></div>
+                            </div>
+                        </div>
+                        <div class="daily-form-row" style="margin-top: 18px;">
+                            <label>Total Salary Allowance</label>
+                            <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
+                        </div>
+                        <div class="center-actions" style="margin-top: 18px;">
+                            <button type="button" class="btn btn-primary" id="btnDailySubmit">Submit</button>
+                            <button type="button" class="btn btn-danger" id="btnDailyDelete" style="display: none;">Delete</button>
                         </div>
                     </div>
-                    <div class="daily-form-row" style="margin-top: 18px;">
-                        <label>Total Salary Allowance</label>
-                        <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
-                    </div>
-                    <div class="center-actions" style="margin-top: 18px;">
-                        <button type="button" class="btn btn-primary" id="btnDailySubmit">Submit</button>
-                        <button type="button" class="btn btn-danger" id="btnDailyDelete" style="display: none;">Delete</button>
+
+                    <div class="daily-timesheet-box">
+                        <div class="daily-timesheet-toolbar">
+                            <div>
+                                <strong style="color: #0369a1; font-size: 13px;">Intern Timesheet - Daily Job Description</strong>
+                                <div style="font-size: 11.5px; color: #475569;" id="dailyTimesheetSubtitle">Auto-calculates your Daily Entitled Salary Payment</div>
+                            </div>
+                            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                                <select id="dailyTsCalcMode" title="How entitled days are counted from the timesheet">
+                                    <option value="calendar">Calendar Days (Paid incl. Weekends/PH)</option>
+                                    <option value="working">Working Days Only (Present + Half Day)</option>
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" id="btnDailyApplyTs">Apply to Entitled Days</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btnDailyDownloadTs">Download CSV</button>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 12px;">
+                            <span id="dailyTsSummaryText">Calculated Entitled Days: <strong>0</strong></span>
+                            <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                                <input type="checkbox" id="dailyTsAutoSync" checked>
+                                <span>Auto-update Daily Entitled Salary Payment</span>
+                            </label>
+                        </div>
+
+                        <div class="daily-timesheet-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 92px;">Date</th>
+                                        <th style="width: 52px;">Day</th>
+                                        <th style="width: 155px;">Status</th>
+                                        <th>Daily Job Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dailyTimesheetBody"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -228,10 +257,8 @@
                             <tr>
                                 <th style="width: 30px;">#</th>
                                 <th style="width: 120px;">Date</th>
-                                <th style="min-width: 140px;">Description</th>
-                                <th style="width: 110px;">Request By</th>
-                                <th style="width: 105px;">Inter-Dept Charge Code</th>
-                                <th style="width: 85px;">Project Code</th>
+                                <th style="min-width: 160px;">Description</th>
+                                <th style="width: 120px;">Request By</th>
                                 <th style="width: 130px;">Time From</th>
                                 <th style="width: 130px;">Time To</th>
                                 <th style="width: 115px;">Day Type</th>
@@ -249,7 +276,7 @@
                         <tbody id="otTableBody"></tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="12" class="text-right">Total:</td>
+                                <td colspan="10" class="text-right">Total:</td>
                                 <td colspan="2" class="text-right" id="otTotalCell">0.00</td>
                                 <td colspan="4"></td>
                             </tr>
@@ -330,11 +357,9 @@
                                 <th style="width: 30px;">#</th>
                                 <th style="width: 120px;">Date(dd/mm/yyyy)</th>
                                 <th style="width: 135px;">Vehicle Type</th>
-                                <th style="width: 105px;">Inter-Dept Charge Code</th>
-                                <th style="width: 85px;">Project Code</th>
-                                <th style="width: 110px;">From</th>
-                                <th style="width: 110px;">To</th>
-                                <th style="min-width: 125px;">Purpose</th>
+                                <th style="width: 120px;">From</th>
+                                <th style="width: 120px;">To</th>
+                                <th style="min-width: 140px;">Purpose</th>
                                 <th style="width: 185px;">Claim Amount (RM)</th>
                                 <th style="width: 80px;">Total</th>
                                 <th style="width: 145px;">Supp. Doc</th>
@@ -346,7 +371,7 @@
                         <tbody id="mileageTableBody"></tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="9" class="text-right">Total:</td>
+                                <td colspan="7" class="text-right">Total:</td>
                                 <td class="text-right" id="mileageTotalCell">0.00</td>
                                 <td colspan="4"></td>
                             </tr>
@@ -364,84 +389,7 @@
                 </div>
             </div>
 
-            <!-- TAB 5: Traveling Claims -->
-            <div class="tab-panel" id="panel-traveling" style="display: none;">
-                <h2 class="section-subheading">Traveling Claims</h2>
-                <div class="table-scroll">
-                    <table class="data-table entry-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 30px;">#</th>
-                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
-                                <th style="min-width: 130px;">Destination</th>
-                                <th style="width: 105px;">Inter-Dept Charge Code</th>
-                                <th style="width: 85px;">Project Code</th>
-                                <th style="min-width: 135px;">Purpose</th>
-                                <th style="width: 90px;">Transport (RM)</th>
-                                <th style="width: 95px;">Accomm. (RM)</th>
-                                <th style="width: 85px;">Meal (RM)</th>
-                                <th style="width: 85px;">Other (RM)</th>
-                                <th style="width: 85px;">Total (RM)</th>
-                                <th style="width: 145px;">Supp. Doc</th>
-                                <th style="width: 42px;">Status</th>
-                                <th style="width: 52px;">Edit</th>
-                                <th style="width: 55px;">Delete</th>
-                            </tr>
-                        </thead>
-                        <tbody id="travelTableBody"></tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="10" class="text-right">Total:</td>
-                                <td class="text-right" id="travelTotalCell">0.00</td>
-                                <td colspan="4"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <div class="center-actions">
-                    <button type="button" class="btn btn-danger" id="btnTravelClear">Clear</button>
-                </div>
-            </div>
-
-            <!-- TAB 6: Standby Allowance -->
-            <div class="tab-panel" id="panel-standby" style="display: none;">
-                <h2 class="section-subheading">Standby Allowance</h2>
-                <div class="table-scroll">
-                    <table class="data-table entry-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 30px;">#</th>
-                                <th style="width: 120px;">Date(dd/mm/yyyy)</th>
-                                <th style="width: 105px;">Inter-Dept Charge Code</th>
-                                <th style="width: 85px;">Project Code</th>
-                                <th style="min-width: 150px;">Description</th>
-                                <th style="width: 95px;">Time From</th>
-                                <th style="width: 95px;">Time To</th>
-                                <th style="width: 115px;">Day Type</th>
-                                <th style="width: 75px;">No of Hrs</th>
-                                <th style="width: 95px;">Amount (RM)</th>
-                                <th style="width: 145px;">Supp. Doc</th>
-                                <th style="width: 42px;">Status</th>
-                                <th style="width: 52px;">Edit</th>
-                                <th style="width: 55px;">Delete</th>
-                            </tr>
-                        </thead>
-                        <tbody id="standbyTableBody"></tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="9" class="text-right">Total:</td>
-                                <td class="text-right" id="standbyTotalCell">0.00</td>
-                                <td colspan="4"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <div class="center-actions">
-                    <button type="button" class="btn btn-danger" id="btnStandbyClear">Clear</button>
-                </div>
-            </div>
-
-            <!-- TAB 7: To Approve/Print (Claims Summary) -->
+            <!-- TAB 5: To Approve/Print (Claims Summary) -->
             <div class="tab-panel" id="panel-summary" style="display: none;">
                 <h2 class="section-subheading">Claims Summary</h2>
                 <div id="overdueWarningBanner" class="config-banner" style="display: none; max-width: 540px; margin: 0 auto 12px;">
@@ -468,14 +416,6 @@
                                 <td>Mileage Claims</td>
                                 <td class="text-right" id="sumMileage">0.00</td>
                             </tr>
-                            <tr>
-                                <td>Traveling Claims</td>
-                                <td class="text-right" id="sumTravel">0.00</td>
-                            </tr>
-                            <tr>
-                                <td>Standby Allowance Claims</td>
-                                <td class="text-right" id="sumStandby">0.00</td>
-                            </tr>
                             <tr class="summary-total-row">
                                 <td class="text-right">Total (RM) :</td>
                                 <td class="text-right" style="color: #2563eb;" id="sumGrandTotal">0.00</td>
@@ -486,7 +426,7 @@
 
                 <div class="notes-block">
                     <div class="note-item"><span class="info-badge">i</span><span>All reimbursement claims must be supported by clear and legible official receipts.</span></div>
-                    <div class="note-item"><span class="info-badge">i</span><span>The immediate superior approving the claim is responsible for verifying and confirming the accuracy of the claimed amount.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>The Approval Manager approving the claim is responsible for verifying and confirming the accuracy of the claimed amount, followed by Finance Staff approval.</span></div>
                     <div class="note-item"><span class="info-badge">i</span><span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span></div>
                     <div class="note-item"><span class="info-badge">i</span><span>Claims overdue more than 3 months strictly not allow to send for Approval.</span></div>
                     <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span></div>
@@ -502,29 +442,6 @@
 
         <div class="center-actions">
             <a href="main.html" class="btn btn-primary">Return to Main Index</a>
-        </div>
-    </div>
-
-    <!-- Inter-Dept Charge Code Lookup Modal -->
-    <div class="modal-backdrop" id="chargeCodeModal">
-        <div class="modal-dialog">
-            <div class="modal-header">
-                <h3>Select Inter-Dept Charge Code</h3>
-                <button type="button" class="modal-close-btn" data-close-modal="chargeCodeModal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Code</th>
-                            <th>Department</th>
-                            <th>Description</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="chargeCodeListBody"></tbody>
-                </table>
-            </div>
         </div>
     </div>
 

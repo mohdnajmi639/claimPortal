@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MY Intern Claims Application - Manage Interns &amp; Profiles</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <div class="page-header-bar">
+            <h1 class="page-title">MY Intern Claims Application - Manage Interns &amp; Profiles</h1>
+            <div class="header-user-actions" id="headerUserActions"></div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input type="text" id="internSearch" placeholder="Search name, staff ID, or manager..." style="min-width: 240px;">
+                    <select id="internTypeFilter">
+                        <option value="ALL">All Interns</option>
+                        <option value="CURRENT">Current Interns</option>
+                        <option value="FORMER">Former Interns</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-primary" id="btnAddIntern">+ Add Intern</button>
+                    <a href="approval.html" class="btn btn-outline">Claims Approval Queue</a>
+                </div>
+            </div>
+
+            <div class="table-scroll">
+                <table class="data-table striped-alt">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Staff ID</th>
+                            <th>Full Name</th>
+                            <th>Company / GDD</th>
+                            <th>P&amp;L</th>
+                            <th>Approval Manager</th>
+                            <th class="text-right">Basic Salary (RM)</th>
+                            <th>Internship Period</th>
+                            <th>Bank Info</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="internsTableBody">
+                        <tr><td colspan="11" class="empty-row">Loading interns...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="center-actions" style="margin-top: 20px;">
+                <a href="main.html" class="btn btn-primary">Return to Main Index</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add / Edit Intern Modal -->
+    <div class="modal-backdrop" id="internFormModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3 id="internModalTitle">Add New Intern</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="internFormModal">&times;</button>
+            </div>
+            <form id="internManageForm">
+                <input type="hidden" id="editInternId">
+                <div class="modal-body">
+                    <div class="form-grid-2">
+                        <div class="form-field">
+                            <label for="mStaffId">Staff ID (auto if blank)</label>
+                            <input type="text" id="mStaffId" placeholder="e.g. T5644">
+                        </div>
+                        <div class="form-field">
+                            <label for="mFullName">Full Name (as per IC) *</label>
+                            <input type="text" id="mFullName" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="mIcNumber" id="mIcLabel">IC Number *</label>
+                            <input type="text" id="mIcNumber" placeholder="e.g. 030514-10-1234">
+                        </div>
+                        <div class="form-field">
+                            <label for="mManager">Approval Manager *</label>
+                            <input type="text" id="mManager" value="Low Keng Hooi" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="mCompany">Company</label>
+                            <input type="text" id="mCompany" value="CTCMY">
+                        </div>
+                        <div class="form-field">
+                            <label for="mGdd">G/D/D</label>
+                            <input type="text" id="mGdd" value="TOWER-WP-FSKVDELL">
+                        </div>
+                        <div class="form-field">
+                            <label for="mPlCode">P&amp;L Code</label>
+                            <input type="text" id="mPlCode" value="PL98DE1SVS">
+                        </div>
+                        <div class="form-field">
+                            <label for="mSalary">Basic Salary (RM)</label>
+                            <input type="number" id="mSalary" step="0.01" min="0" value="1200.00">
+                        </div>
+                        <div class="form-field">
+                            <label for="mStart">Start Period</label>
+                            <input type="date" id="mStart">
+                        </div>
+                        <div class="form-field">
+                            <label for="mEnd">End Period</label>
+                            <input type="date" id="mEnd">
+                        </div>
+                        <div class="form-field">
+                            <label for="mBankName">Bank Name</label>
+                            <input type="text" id="mBankName" placeholder="e.g. Maybank Islamic Berhad">
+                        </div>
+                        <div class="form-field">
+                            <label for="mBankAcc">Bank Account Number</label>
+                            <input type="text" id="mBankAcc">
+                        </div>
+                    </div>
+                    <label style="display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px;">
+                        <input type="checkbox" id="mIsFormer">
+                        <span>Former Intern</span>
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal="internFormModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnSaveIntern">Save Intern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Intern Claims History Modal -->
+    <div class="modal-backdrop" id="internClaimsModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3 id="internClaimsTitle">Intern Claims</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="internClaimsModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Claims ID</th>
+                            <th>Month / Year</th>
+                            <th>Date Applied</th>
+                            <th class="text-right">Amount (RM)</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="internClaimsModalBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/interns.js"></script>
+</body>
+</html>

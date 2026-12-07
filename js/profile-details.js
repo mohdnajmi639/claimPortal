@@ -40,8 +40,6 @@
                             <th>#</th>
                             <th>Date</th>
                             <th>Reimbursement Type</th>
-                            <th>Inter-Dept Charge Code</th>
-                            <th>Project Code</th>
                             <th>Description</th>
                             <th>Cust &amp; Company Name</th>
                             <th>Supplier GST ID</th>
@@ -58,8 +56,6 @@
                                 <td>${i + 1}.</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
                                 <td>${escapeHtml(r.reimbursement_type)}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
                                 <td>${escapeHtml(r.description)}</td>
                                 <td>${escapeHtml(r.cust_company_name || "")}</td>
                                 <td>${escapeHtml(r.supplier_gst_id || "")}</td>
@@ -72,7 +68,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="subtotal-row">
-                            <td colspan="10">Sub Total :</td>
+                            <td colspan="8">Sub Total :</td>
                             <td class="text-right">${formatCurrency(subAmt)}</td>
                             <td class="text-right">${formatCurrency(subGst)}</td>
                             <td class="text-right">${formatCurrency(subTot)}</td>
@@ -99,8 +95,6 @@
                             <th>Date</th>
                             <th>Description</th>
                             <th>Request By</th>
-                            <th>Inter-Dept Charge Code</th>
-                            <th>Project Code</th>
                             <th>Time From</th>
                             <th>Time To</th>
                             <th>Day Type</th>
@@ -118,8 +112,6 @@
                                 <td>${formatDateMY(r.claim_date)}</td>
                                 <td>${escapeHtml(r.description)}</td>
                                 <td>${escapeHtml(r.request_by || "-")}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
                                 <td>${escapeHtml(r.time_from)}</td>
                                 <td>${escapeHtml(r.time_to)}</td>
                                 <td>${escapeHtml(r.day_type)}</td>
@@ -132,7 +124,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="subtotal-row">
-                            <td colspan="9">Sub Total :</td>
+                            <td colspan="7">Sub Total :</td>
                             <td class="text-right">0.00</td>
                             <td colspan="2"></td>
                             <td class="text-right">${formatCurrency(subTot)}</td>
@@ -161,8 +153,6 @@
                             <th>Date</th>
                             <th>Description</th>
                             <th>Request By</th>
-                            <th>Inter-Dept Charge Code</th>
-                            <th>Project Code</th>
                             <th>Time From</th>
                             <th>Time To</th>
                             <th>Day Type</th>
@@ -180,8 +170,6 @@
                                 <td>${formatDateMY(r.claim_date)}</td>
                                 <td>${escapeHtml(r.description)}</td>
                                 <td>${escapeHtml(r.request_by || "-")}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
                                 <td>${escapeHtml(r.time_from)}</td>
                                 <td>${escapeHtml(r.time_to)}</td>
                                 <td>${escapeHtml(r.day_type)}</td>
@@ -194,7 +182,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="subtotal-row">
-                            <td colspan="9">Sub Total :</td>
+                            <td colspan="7">Sub Total :</td>
                             <td class="text-right">${subHrs.toFixed(2)}</td>
                             <td colspan="2"></td>
                             <td class="text-right">${formatCurrency(subTot)}</td>
@@ -221,8 +209,6 @@
                             <th>#</th>
                             <th>Date</th>
                             <th>Vehicle Type</th>
-                            <th>Charge Code</th>
-                            <th>Project Code</th>
                             <th>From</th>
                             <th>To</th>
                             <th>Purpose</th>
@@ -240,8 +226,6 @@
                                 <td>${i + 1}</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
                                 <td>${escapeHtml(r.vehicle_type)}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
                                 <td>${escapeHtml(r.route_from)}</td>
                                 <td>${escapeHtml(r.route_to)}</td>
                                 <td>${escapeHtml(r.purpose)}</td>
@@ -255,115 +239,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="subtotal-row">
-                            <td colspan="12">Sub Total :</td>
-                            <td class="text-right">${formatCurrency(subTot)}</td>
-                            <td></td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>`;
-    }
-
-    function renderTravelingSection(items) {
-        const container = document.getElementById("dtTravelContainer");
-        if (!items || items.length === 0) {
-            container.innerHTML = `<div class="empty-row">- no details -</div>`;
-            return;
-        }
-        const subTot = items.reduce((s, r) => s + Number(r.total_amount || 0), 0);
-
-        container.innerHTML = `
-            <div class="table-scroll">
-                <table class="data-table detail-table">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Date</th>
-                            <th>Destination</th>
-                            <th>Charge Code</th>
-                            <th>Project Code</th>
-                            <th>Purpose</th>
-                            <th class="text-right">Transport</th>
-                            <th class="text-right">Accomm.</th>
-                            <th class="text-right">Meal</th>
-                            <th class="text-right">Other</th>
-                            <th class="text-right">Total (RM)</th>
-                            <th>Sup Doc</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${items.map((r, i) => `
-                            <tr>
-                                <td>${i + 1}</td>
-                                <td>${formatDateMY(r.claim_date)}</td>
-                                <td>${escapeHtml(r.destination)}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
-                                <td>${escapeHtml(r.purpose)}</td>
-                                <td class="text-right">${formatCurrency(r.transport_amount)}</td>
-                                <td class="text-right">${formatCurrency(r.accommodation_amount)}</td>
-                                <td class="text-right">${formatCurrency(r.meal_amount)}</td>
-                                <td class="text-right">${formatCurrency(r.other_amount)}</td>
-                                <td class="text-right">${formatCurrency(r.total_amount)}</td>
-                                <td class="text-center">${renderDocIconOrLink(r.supp_doc_url, r.supp_doc_name)}</td>
-                            </tr>`).join("")}
-                    </tbody>
-                    <tfoot>
-                        <tr class="subtotal-row">
                             <td colspan="10">Sub Total :</td>
-                            <td class="text-right">${formatCurrency(subTot)}</td>
-                            <td></td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>`;
-    }
-
-    function renderStandbySection(items) {
-        const container = document.getElementById("dtStandbyContainer");
-        if (!items || items.length === 0) {
-            container.innerHTML = `<div class="empty-row">- no details -</div>`;
-            return;
-        }
-        const subTot = items.reduce((s, r) => s + Number(r.amount || 0), 0);
-
-        container.innerHTML = `
-            <div class="table-scroll">
-                <table class="data-table detail-table">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Date</th>
-                            <th>Charge Code</th>
-                            <th>Project Code</th>
-                            <th>Description</th>
-                            <th>Time From</th>
-                            <th>Time To</th>
-                            <th>Day Type</th>
-                            <th class="text-right">No of Hrs</th>
-                            <th class="text-right">Amount (RM)</th>
-                            <th>Sup Doc</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${items.map((r, i) => `
-                            <tr>
-                                <td>${i + 1}</td>
-                                <td>${formatDateMY(r.claim_date)}</td>
-                                <td>${escapeHtml(r.inter_dept_charge_code || "-")}</td>
-                                <td>${escapeHtml(r.project_code || "-")}</td>
-                                <td>${escapeHtml(r.description)}</td>
-                                <td>${escapeHtml(r.time_from)}</td>
-                                <td>${escapeHtml(r.time_to)}</td>
-                                <td>${escapeHtml(r.day_type)}</td>
-                                <td class="text-right">${Number(r.no_of_hrs || 0).toFixed(2)}</td>
-                                <td class="text-right">${formatCurrency(r.amount)}</td>
-                                <td class="text-center">${renderDocIconOrLink(r.supp_doc_url, r.supp_doc_name)}</td>
-                            </tr>`).join("")}
-                    </tbody>
-                    <tfoot>
-                        <tr class="subtotal-row">
-                            <td colspan="9">Sub Total :</td>
                             <td class="text-right">${formatCurrency(subTot)}</td>
                             <td></td>
                         </tr>
@@ -411,7 +287,7 @@
 
         const { data: owner } = await sb
             .from("interns")
-            .select("id, staff_id, full_name, pl_code, immediate_superior, approval_manager, bank_name, bank_account_number")
+            .select("id, staff_id, full_name, pl_code, approval_manager, bank_name, bank_account_number")
             .eq("id", claim.intern_id)
             .single();
 
@@ -419,8 +295,8 @@
 
         document.getElementById("dtName").textContent = `${intern.full_name} (${intern.staff_id})`;
         document.getElementById("dtPlCode").textContent = intern.pl_code || "-";
-        document.getElementById("dtSuperior").textContent = intern.immediate_superior || "-";
-        document.getElementById("dtManager").textContent = intern.approval_manager || "-";
+        document.getElementById("dtManager").textContent = claim.approved_by || intern.approval_manager || "-";
+        document.getElementById("dtFinanceApprover").textContent = claim.finance_approved_by || "-";
         document.getElementById("dtClaimNo").textContent = claim.claim_number;
         document.getElementById("dtMonthYear").textContent = `${getMonthName(claim.claim_month)} ${claim.claim_year}`;
         document.getElementById("dtSubmissionDate").textContent = formatDateMY(claim.submission_date || claim.date_applied);
@@ -434,31 +310,25 @@
         document.getElementById("sigInternName").textContent = `${intern.full_name} (${intern.staff_id})`;
         document.getElementById("sigBankInfo").textContent = `${intern.bank_name || "-"} / ${intern.bank_account_number || "-"}`;
         document.getElementById("sigSubDate").textContent = formatDateMY(claim.submission_date || claim.date_applied);
-        document.getElementById("sigSuperiorName").textContent = intern.immediate_superior || "-";
-        document.getElementById("sigManagerName").textContent = intern.approval_manager || "-";
+        document.getElementById("sigManagerName").textContent = claim.approved_by || intern.approval_manager || "-";
+        document.getElementById("sigFinanceName").textContent = claim.finance_approved_by || "______________________";
 
         const [
             { data: reimbs },
             { data: daily },
             { data: ot },
-            { data: mileage },
-            { data: travel },
-            { data: standby }
+            { data: mileage }
         ] = await Promise.all([
             sb.from("claim_reimbursements").select("*").eq("claim_id", claim.id).order("created_at"),
             sb.from("claim_daily").select("*").eq("claim_id", claim.id).order("created_at"),
             sb.from("claim_overtime").select("*").eq("claim_id", claim.id).order("created_at"),
-            sb.from("claim_mileage").select("*").eq("claim_id", claim.id).order("created_at"),
-            sb.from("claim_traveling").select("*").eq("claim_id", claim.id).order("created_at"),
-            sb.from("claim_standby").select("*").eq("claim_id", claim.id).order("created_at")
+            sb.from("claim_mileage").select("*").eq("claim_id", claim.id).order("created_at")
         ]);
 
         renderReimbursementSection(reimbs);
         renderDailySection(daily);
         renderOvertimeSection(ot);
         renderMileageSection(mileage);
-        renderTravelingSection(travel);
-        renderStandbySection(standby);
 
         document.getElementById("btnPrintForm").addEventListener("click", () => window.print());
 

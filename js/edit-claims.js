@@ -122,7 +122,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
-        currentUser = window.AppAuth.requireAuth();
+        currentUser = window.AppAuth.requireIntern();
         if (!currentUser) return;
         window.AppAuth.renderHeaderUser();
 
@@ -135,7 +135,6 @@
         document.getElementById("edName").textContent = currentUser.full_name;
         document.getElementById("edCompany").textContent = currentUser.company || "CTCMY";
         document.getElementById("edGdd").textContent = currentUser.gdd || "-";
-        document.getElementById("edSuperior").textContent = currentUser.immediate_superior || "-";
         document.getElementById("edManager").textContent = currentUser.approval_manager || "-";
 
         const currentYear = new Date().getFullYear();

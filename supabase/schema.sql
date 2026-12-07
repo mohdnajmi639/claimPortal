@@ -1,13 +1,16 @@
 -- ============================================================================
 -- MY Intern Claims Application - Supabase PostgreSQL Schema
--- Compatible with Supabase (PostgreSQL 15+) & Vercel static/serverless frontend
--- Run this script once in your Supabase Dashboard -> SQL Editor
+-- Roles: intern, manager (Approval Manager), finance (Finance Staff)
+-- Approval Flow:
+--   Intern submits -> Pending for Approval
+--   -> Approval Manager verifies/approves -> Manager Approved
+--   -> Finance Staff approves -> Approved
 -- ============================================================================
 
 -- 1. Sequence for 5-digit Claims IDs (e.g., 01900, 01901)
 CREATE SEQUENCE IF NOT EXISTS public.claim_id_seq START WITH 1900 INCREMENT BY 1;
 
--- 2. Interns / Users Table
+-- 2. Interns & Staff Table
 CREATE TABLE IF NOT EXISTS public.interns (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     staff_id TEXT NOT NULL UNIQUE,
@@ -16,26 +19,26 @@ CREATE TABLE IF NOT EXISTS public.interns (
     company TEXT NOT NULL DEFAULT 'CTCMY',
     gdd TEXT NOT NULL DEFAULT '',
     pl_code TEXT NOT NULL DEFAULT '',
-    immediate_superior TEXT NOT NULL DEFAULT '',
     approval_manager TEXT NOT NULL DEFAULT '',
     basic_salary NUMERIC(10, 2) NOT NULL DEFAULT 1200.00,
     start_period DATE,
     end_period DATE,
     bank_name TEXT NOT NULL DEFAULT '',
     bank_account_number TEXT NOT NULL DEFAULT '',
-    role TEXT NOT NULL DEFAULT 'intern' CHECK (role IN ('intern', 'approver', 'admin')),
+    role TEXT NOT NULL DEFAULT 'intern',
     is_former BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3. Inter-Department Charge Codes Lookup Table
-CREATE TABLE IF NOT EXISTS public.charge_codes (
-    code TEXT PRIMARY KEY,
-    department TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    is_active BOOLEAN NOT NULL DEFAULT TRUE
-);
+-- Idempotent migration if upgrading from earlier schema
+ALTER TABLE public.interns DROP COLUMN IF EXISTS immediate_superior;
+ALTER TABLE public.interns DROP CONSTRAINT IF EXISTS interns_role_check;
+ALTER TABLE public.interns ADD CONSTRAINT interns_role_check
+    CHECK (role IN ('intern', 'manager', 'finance', 'approver', 'admin'));
+
+-- Drop Inter-Dept Charge Codes lookup table if upgrading
+DROP TABLE IF EXISTS public.charge_codes CASCADE;
 
 -- 4. Master Claims Header Table
 CREATE TABLE IF NOT EXISTS public.claims (
@@ -44,33 +47,42 @@ CREATE TABLE IF NOT EXISTS public.claims (
     intern_id UUID NOT NULL REFERENCES public.interns(id) ON DELETE CASCADE,
     claim_month INTEGER NOT NULL CHECK (claim_month BETWEEN 1 AND 12),
     claim_year INTEGER NOT NULL CHECK (claim_year BETWEEN 2020 AND 2100),
-    status TEXT NOT NULL DEFAULT 'Pending for Submission'
-        CHECK (status IN (
-            'New',
-            'Pending for Submission',
-            'Pending for Approval',
-            'Verified/ Viewed',
-            'Approved',
-            'Rejected',
-            'Cancelled'
-        )),
+    status TEXT NOT NULL DEFAULT 'Pending for Submission',
     date_applied DATE NOT NULL DEFAULT CURRENT_DATE,
     submission_date DATE,
     reimbursement_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     daily_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     overtime_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     mileage_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
-    traveling_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
-    standby_total NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
     verified_by TEXT,
     verified_at TIMESTAMPTZ,
     approved_by TEXT,
     approved_at TIMESTAMPTZ,
+    finance_approved_by TEXT,
+    finance_approved_at TIMESTAMPTZ,
     rejection_reason TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Idempotent migration for two-stage Manager -> Finance approval & removed categories
+ALTER TABLE public.claims DROP COLUMN IF EXISTS traveling_total;
+ALTER TABLE public.claims DROP COLUMN IF EXISTS standby_total;
+ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_by TEXT;
+ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_at TIMESTAMPTZ;
+ALTER TABLE public.claims DROP CONSTRAINT IF EXISTS claims_status_check;
+ALTER TABLE public.claims ADD CONSTRAINT claims_status_check
+    CHECK (status IN (
+        'New',
+        'Pending for Submission',
+        'Pending for Approval',
+        'Verified/ Viewed',
+        'Manager Approved',
+        'Approved',
+        'Rejected',
+        'Cancelled'
+    ));
 
 -- Prevent duplicate active claims for the same intern + month + year
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_claim_month
@@ -80,23 +92,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_claim_month
 CREATE INDEX IF NOT EXISTS idx_claims_intern_year ON public.claims (intern_id, claim_year);
 CREATE INDEX IF NOT EXISTS idx_claims_status ON public.claims (status);
 
--- 5. Reimbursement Claims Line Items
+-- 5. Reimbursement Claims Line Items (Handphone charges & Medical Fees only)
 CREATE TABLE IF NOT EXISTS public.claim_reimbursements (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE CASCADE,
     claim_date DATE NOT NULL,
-    reimbursement_type TEXT NOT NULL CHECK (
-        reimbursement_type IN (
-            'Accommodation',
-            'Daily Allowance',
-            'Handphone charges',
-            'Medical Fees',
-            'Office Stationery and Consumables',
-            'Postage'
-        )
-    ),
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
+    reimbursement_type TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     hp_operator TEXT DEFAULT '',
     cust_company_name TEXT DEFAULT '',
@@ -111,6 +112,12 @@ CREATE TABLE IF NOT EXISTS public.claim_reimbursements (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.claim_reimbursements DROP COLUMN IF EXISTS inter_dept_charge_code;
+ALTER TABLE public.claim_reimbursements DROP COLUMN IF EXISTS project_code;
+ALTER TABLE public.claim_reimbursements DROP CONSTRAINT IF EXISTS claim_reimbursements_reimbursement_type_check;
+ALTER TABLE public.claim_reimbursements ADD CONSTRAINT claim_reimbursements_reimbursement_type_check
+    CHECK (reimbursement_type IN ('Handphone charges', 'Medical Fees'));
+
 -- 6. Daily Claims Line Items
 CREATE TABLE IF NOT EXISTS public.claim_daily (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -118,8 +125,6 @@ CREATE TABLE IF NOT EXISTS public.claim_daily (
     claim_date DATE NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     request_by TEXT DEFAULT '',
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
     time_from TEXT NOT NULL DEFAULT '9:00 am',
     time_to TEXT NOT NULL DEFAULT '6:00 pm',
     day_type TEXT NOT NULL DEFAULT 'Daily Entitled',
@@ -133,8 +138,13 @@ CREATE TABLE IF NOT EXISTS public.claim_daily (
     supp_doc_name TEXT DEFAULT '',
     supp_doc_path TEXT DEFAULT '',
     supp_doc_url TEXT DEFAULT '',
+    timesheet_entries JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.claim_daily DROP COLUMN IF EXISTS inter_dept_charge_code;
+ALTER TABLE public.claim_daily DROP COLUMN IF EXISTS project_code;
+ALTER TABLE public.claim_daily ADD COLUMN IF NOT EXISTS timesheet_entries JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- 7. Overtime Claims Line Items (Employment Act 1955)
 CREATE TABLE IF NOT EXISTS public.claim_overtime (
@@ -143,8 +153,6 @@ CREATE TABLE IF NOT EXISTS public.claim_overtime (
     claim_date DATE NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     request_by TEXT NOT NULL DEFAULT '',
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
     time_from TEXT NOT NULL,
     time_to TEXT NOT NULL,
     day_type TEXT NOT NULL DEFAULT 'Normal Day'
@@ -161,6 +169,9 @@ CREATE TABLE IF NOT EXISTS public.claim_overtime (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.claim_overtime DROP COLUMN IF EXISTS inter_dept_charge_code;
+ALTER TABLE public.claim_overtime DROP COLUMN IF EXISTS project_code;
+
 -- 8. Mileage / Transportation Claims Line Items
 CREATE TABLE IF NOT EXISTS public.claim_mileage (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -168,8 +179,6 @@ CREATE TABLE IF NOT EXISTS public.claim_mileage (
     claim_date DATE NOT NULL,
     vehicle_type TEXT NOT NULL DEFAULT 'Car RM0.80'
         CHECK (vehicle_type IN ('Car RM0.80', 'Motorcycle RM0.50', 'Public Transport')),
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
     route_from TEXT NOT NULL DEFAULT '',
     route_to TEXT NOT NULL DEFAULT '',
     purpose TEXT NOT NULL DEFAULT '',
@@ -186,70 +195,33 @@ CREATE TABLE IF NOT EXISTS public.claim_mileage (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 9. Traveling Claims Line Items
-CREATE TABLE IF NOT EXISTS public.claim_traveling (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE CASCADE,
-    claim_date DATE NOT NULL,
-    destination TEXT NOT NULL DEFAULT '',
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
-    purpose TEXT NOT NULL DEFAULT '',
-    transport_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    accommodation_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    meal_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    other_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    supp_doc_name TEXT DEFAULT '',
-    supp_doc_path TEXT DEFAULT '',
-    supp_doc_url TEXT DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+ALTER TABLE public.claim_mileage DROP COLUMN IF EXISTS inter_dept_charge_code;
+ALTER TABLE public.claim_mileage DROP COLUMN IF EXISTS project_code;
 
--- 10. Standby Allowance Line Items
-CREATE TABLE IF NOT EXISTS public.claim_standby (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    claim_id UUID NOT NULL REFERENCES public.claims(id) ON DELETE CASCADE,
-    claim_date DATE NOT NULL,
-    inter_dept_charge_code TEXT DEFAULT '',
-    project_code TEXT DEFAULT '',
-    description TEXT NOT NULL DEFAULT '',
-    time_from TEXT NOT NULL DEFAULT '',
-    time_to TEXT NOT NULL DEFAULT '',
-    day_type TEXT NOT NULL DEFAULT 'Normal Day'
-        CHECK (day_type IN ('Normal Day', 'Off Day', 'Rest Day', 'Public Holiday')),
-    no_of_hrs NUMERIC(6, 2) NOT NULL DEFAULT 0.00,
-    amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    supp_doc_name TEXT DEFAULT '',
-    supp_doc_path TEXT DEFAULT '',
-    supp_doc_url TEXT DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- Drop removed claim tables if upgrading from earlier schema
+DROP TABLE IF EXISTS public.claim_traveling CASCADE;
+DROP TABLE IF EXISTS public.claim_standby CASCADE;
 
 -- ============================================================================
 -- Helper Functions & Triggers
 -- ============================================================================
 
--- Recalculate claim subtotals and grand total
 CREATE OR REPLACE FUNCTION public.recalculate_claim_totals(p_claim_id UUID)
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
     v_reimb NUMERIC(12, 2);
     v_daily NUMERIC(12, 2);
     v_ot NUMERIC(12, 2);
     v_mileage NUMERIC(12, 2);
-    v_travel NUMERIC(12, 2);
-    v_standby NUMERIC(12, 2);
 BEGIN
     SELECT COALESCE(SUM(total_amount), 0) INTO v_reimb FROM public.claim_reimbursements WHERE claim_id = p_claim_id;
     SELECT COALESCE(SUM(amount), 0) INTO v_daily FROM public.claim_daily WHERE claim_id = p_claim_id;
     SELECT COALESCE(SUM(amount), 0) INTO v_ot FROM public.claim_overtime WHERE claim_id = p_claim_id;
     SELECT COALESCE(SUM(total_amount), 0) INTO v_mileage FROM public.claim_mileage WHERE claim_id = p_claim_id;
-    SELECT COALESCE(SUM(total_amount), 0) INTO v_travel FROM public.claim_traveling WHERE claim_id = p_claim_id;
-    SELECT COALESCE(SUM(amount), 0) INTO v_standby FROM public.claim_standby WHERE claim_id = p_claim_id;
 
     UPDATE public.claims
     SET
@@ -257,19 +229,17 @@ BEGIN
         daily_total = v_daily,
         overtime_total = v_ot,
         mileage_total = v_mileage,
-        traveling_total = v_travel,
-        standby_total = v_standby,
-        total_amount = v_reimb + v_daily + v_ot + v_mileage + v_travel + v_standby,
+        total_amount = v_reimb + v_daily + v_ot + v_mileage,
         updated_at = NOW()
     WHERE id = p_claim_id;
 END;
 $$;
 
--- Trigger wrapper to recalculate on any line-item change
 CREATE OR REPLACE FUNCTION public.trg_recalculate_claim()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public
 AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
@@ -294,17 +264,11 @@ CREATE TRIGGER trg_ot_totals AFTER INSERT OR UPDATE OR DELETE ON public.claim_ov
 DROP TRIGGER IF EXISTS trg_mileage_totals ON public.claim_mileage;
 CREATE TRIGGER trg_mileage_totals AFTER INSERT OR UPDATE OR DELETE ON public.claim_mileage FOR EACH ROW EXECUTE FUNCTION public.trg_recalculate_claim();
 
-DROP TRIGGER IF EXISTS trg_travel_totals ON public.claim_traveling;
-CREATE TRIGGER trg_travel_totals AFTER INSERT OR UPDATE OR DELETE ON public.claim_traveling FOR EACH ROW EXECUTE FUNCTION public.trg_recalculate_claim();
-
-DROP TRIGGER IF EXISTS trg_standby_totals ON public.claim_standby;
-CREATE TRIGGER trg_standby_totals AFTER INSERT OR UPDATE OR DELETE ON public.claim_standby FOR EACH ROW EXECUTE FUNCTION public.trg_recalculate_claim();
-
 -- ============================================================================
--- Authentication & Registration RPCs (SECURITY DEFINER)
+-- Authentication, Registration & Intern Management RPCs (SECURITY DEFINER)
 -- ============================================================================
 
--- Normalize IC Number (strip dashes and spaces) for forgiving login matching
+DROP FUNCTION IF EXISTS public.login_intern(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.login_intern(p_name TEXT, p_ic_number TEXT)
 RETURNS TABLE (
     id UUID,
@@ -313,7 +277,6 @@ RETURNS TABLE (
     company TEXT,
     gdd TEXT,
     pl_code TEXT,
-    immediate_superior TEXT,
     approval_manager TEXT,
     basic_salary NUMERIC,
     start_period DATE,
@@ -339,7 +302,6 @@ BEGIN
         i.company,
         i.gdd,
         i.pl_code,
-        i.immediate_superior,
         i.approval_manager,
         i.basic_salary,
         i.start_period,
@@ -355,7 +317,9 @@ BEGIN
 END;
 $$;
 
--- Register a new intern or former intern from the Web Claim Application modal
+-- Drop both old (14-arg) and new (13-arg) signatures safely
+DROP FUNCTION IF EXISTS public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
+DROP FUNCTION IF EXISTS public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.register_intern(
     p_full_name TEXT,
     p_ic_number TEXT,
@@ -363,7 +327,6 @@ CREATE OR REPLACE FUNCTION public.register_intern(
     p_company TEXT DEFAULT 'CTCMY',
     p_gdd TEXT DEFAULT 'TOWER-WP-FSKVDELL',
     p_pl_code TEXT DEFAULT 'PL98DE1SVS',
-    p_immediate_superior TEXT DEFAULT 'Lina Fadhilah Binti Umadi',
     p_approval_manager TEXT DEFAULT 'Low Keng Hooi',
     p_basic_salary NUMERIC DEFAULT 1200.00,
     p_start_period DATE DEFAULT CURRENT_DATE,
@@ -379,7 +342,6 @@ RETURNS TABLE (
     company TEXT,
     gdd TEXT,
     pl_code TEXT,
-    immediate_superior TEXT,
     approval_manager TEXT,
     basic_salary NUMERIC,
     start_period DATE,
@@ -408,7 +370,7 @@ BEGIN
 
     INSERT INTO public.interns (
         staff_id, full_name, ic_number, company, gdd, pl_code,
-        immediate_superior, approval_manager, basic_salary,
+        approval_manager, basic_salary,
         start_period, end_period, bank_name, bank_account_number,
         role, is_former
     )
@@ -419,7 +381,6 @@ BEGIN
         COALESCE(NULLIF(TRIM(p_company), ''), 'CTCMY'),
         COALESCE(NULLIF(TRIM(p_gdd), ''), 'TOWER-WP-FSKVDELL'),
         COALESCE(NULLIF(TRIM(p_pl_code), ''), 'PL98DE1SVS'),
-        COALESCE(NULLIF(TRIM(p_immediate_superior), ''), 'Lina Fadhilah Binti Umadi'),
         COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Low Keng Hooi'),
         COALESCE(p_basic_salary, 1200.00),
         p_start_period,
@@ -434,7 +395,7 @@ BEGIN
     RETURN QUERY
     SELECT
         i.id, i.staff_id, i.full_name, i.company, i.gdd, i.pl_code,
-        i.immediate_superior, i.approval_manager, i.basic_salary,
+        i.approval_manager, i.basic_salary,
         i.start_period, i.end_period, i.bank_name, i.bank_account_number,
         i.role, i.is_former
     FROM public.interns i
@@ -442,32 +403,139 @@ BEGIN
 END;
 $$;
 
+-- Staff RPC to create or update an intern profile without exposing raw IC numbers on SELECT
+DROP FUNCTION IF EXISTS public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN);
+CREATE OR REPLACE FUNCTION public.staff_upsert_intern(
+    p_id UUID DEFAULT NULL,
+    p_staff_id TEXT DEFAULT NULL,
+    p_full_name TEXT DEFAULT NULL,
+    p_ic_number TEXT DEFAULT NULL,
+    p_company TEXT DEFAULT 'CTCMY',
+    p_gdd TEXT DEFAULT 'TOWER-WP-FSKVDELL',
+    p_pl_code TEXT DEFAULT 'PL98DE1SVS',
+    p_approval_manager TEXT DEFAULT 'Low Keng Hooi',
+    p_basic_salary NUMERIC DEFAULT 1200.00,
+    p_start_period DATE DEFAULT NULL,
+    p_end_period DATE DEFAULT NULL,
+    p_bank_name TEXT DEFAULT '',
+    p_bank_account_number TEXT DEFAULT '',
+    p_is_former BOOLEAN DEFAULT FALSE
+)
+RETURNS TABLE (
+    id UUID,
+    staff_id TEXT,
+    full_name TEXT,
+    company TEXT,
+    gdd TEXT,
+    pl_code TEXT,
+    approval_manager TEXT,
+    basic_salary NUMERIC,
+    start_period DATE,
+    end_period DATE,
+    bank_name TEXT,
+    bank_account_number TEXT,
+    role TEXT,
+    is_former BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_target_id UUID;
+BEGIN
+    IF p_id IS NULL THEN
+        IF TRIM(COALESCE(p_full_name, '')) = '' OR TRIM(COALESCE(p_ic_number, '')) = '' THEN
+            RAISE EXCEPTION 'Full Name and IC Number are required when adding a new intern.';
+        END IF;
+
+        INSERT INTO public.interns (
+            staff_id, full_name, ic_number, company, gdd, pl_code,
+            approval_manager, basic_salary, start_period, end_period,
+            bank_name, bank_account_number, role, is_former
+        )
+        VALUES (
+            COALESCE(NULLIF(TRIM(p_staff_id), ''), 'T' || LPAD((FLOOR(RANDOM() * 9000 + 1000))::INT::TEXT, 4, '0')),
+            TRIM(p_full_name),
+            TRIM(p_ic_number),
+            COALESCE(NULLIF(TRIM(p_company), ''), 'CTCMY'),
+            COALESCE(NULLIF(TRIM(p_gdd), ''), 'TOWER-WP-FSKVDELL'),
+            COALESCE(NULLIF(TRIM(p_pl_code), ''), 'PL98DE1SVS'),
+            COALESCE(NULLIF(TRIM(p_approval_manager), ''), 'Low Keng Hooi'),
+            COALESCE(p_basic_salary, 1200.00),
+            p_start_period,
+            p_end_period,
+            COALESCE(TRIM(p_bank_name), ''),
+            COALESCE(TRIM(p_bank_account_number), ''),
+            'intern',
+            COALESCE(p_is_former, FALSE)
+        )
+        RETURNING interns.id INTO v_target_id;
+    ELSE
+        UPDATE public.interns
+        SET
+            staff_id = COALESCE(NULLIF(TRIM(p_staff_id), ''), interns.staff_id),
+            full_name = COALESCE(NULLIF(TRIM(p_full_name), ''), interns.full_name),
+            ic_number = COALESCE(NULLIF(TRIM(p_ic_number), ''), interns.ic_number),
+            company = COALESCE(NULLIF(TRIM(p_company), ''), interns.company),
+            gdd = COALESCE(TRIM(p_gdd), interns.gdd),
+            pl_code = COALESCE(TRIM(p_pl_code), interns.pl_code),
+            approval_manager = COALESCE(TRIM(p_approval_manager), interns.approval_manager),
+            basic_salary = COALESCE(p_basic_salary, interns.basic_salary),
+            start_period = p_start_period,
+            end_period = p_end_period,
+            bank_name = COALESCE(TRIM(p_bank_name), ''),
+            bank_account_number = COALESCE(TRIM(p_bank_account_number), ''),
+            is_former = COALESCE(p_is_former, interns.is_former),
+            updated_at = NOW()
+        WHERE interns.id = p_id
+          AND interns.role = 'intern'
+        RETURNING interns.id INTO v_target_id;
+
+        IF v_target_id IS NULL THEN
+            RAISE EXCEPTION 'Intern profile not found.';
+        END IF;
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        i.id, i.staff_id, i.full_name, i.company, i.gdd, i.pl_code,
+        i.approval_manager, i.basic_salary, i.start_period, i.end_period,
+        i.bank_name, i.bank_account_number, i.role, i.is_former
+    FROM public.interns i
+    WHERE i.id = v_target_id;
+END;
+$$;
+
 -- ============================================================================
--- Row Level Security (RLS)
--- Note: Because authentication uses Name + IC via RPC (custom session),
--- policies permit anon & authenticated access on claim tables while protecting
--- raw IC numbers in interns via column-level grants and login_intern RPC.
+-- Row Level Security (RLS) & Explicit Privileges
 -- ============================================================================
 
 ALTER TABLE public.interns ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.charge_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claims ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claim_reimbursements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claim_daily ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claim_overtime ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.claim_mileage ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.claim_traveling ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.claim_standby ENABLE ROW LEVEL SECURITY;
 
--- Restrict direct SELECT on interns.ic_number from anon role
-REVOKE ALL ON public.interns FROM anon;
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+-- Protect raw IC numbers from direct SELECT
+REVOKE ALL ON public.interns FROM anon, authenticated;
 GRANT SELECT (
     id, staff_id, full_name, company, gdd, pl_code,
-    immediate_superior, approval_manager, basic_salary,
+    approval_manager, basic_salary,
     start_period, end_period, bank_name, bank_account_number,
     role, is_former, created_at, updated_at
 ) ON public.interns TO anon, authenticated;
 GRANT UPDATE (bank_name, bank_account_number, updated_at) ON public.interns TO anon, authenticated;
+GRANT DELETE ON public.interns TO anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claims TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claim_reimbursements TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claim_daily TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claim_overtime TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claim_mileage TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Allow read interns non-sensitive" ON public.interns;
 CREATE POLICY "Allow read interns non-sensitive" ON public.interns FOR SELECT TO anon, authenticated USING (true);
@@ -475,8 +543,8 @@ CREATE POLICY "Allow read interns non-sensitive" ON public.interns FOR SELECT TO
 DROP POLICY IF EXISTS "Allow update own bank info" ON public.interns;
 CREATE POLICY "Allow update own bank info" ON public.interns FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
-DROP POLICY IF EXISTS "Allow read charge codes" ON public.charge_codes;
-CREATE POLICY "Allow read charge codes" ON public.charge_codes FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "Allow delete intern profile" ON public.interns;
+CREATE POLICY "Allow delete intern profile" ON public.interns FOR DELETE TO anon, authenticated USING (role = 'intern');
 
 DROP POLICY IF EXISTS "Allow all claims" ON public.claims;
 CREATE POLICY "Allow all claims" ON public.claims FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
@@ -493,16 +561,13 @@ CREATE POLICY "Allow all overtime" ON public.claim_overtime FOR ALL TO anon, aut
 DROP POLICY IF EXISTS "Allow all mileage" ON public.claim_mileage;
 CREATE POLICY "Allow all mileage" ON public.claim_mileage FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
-DROP POLICY IF EXISTS "Allow all traveling" ON public.claim_traveling;
-CREATE POLICY "Allow all traveling" ON public.claim_traveling FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Allow all standby" ON public.claim_standby;
-CREATE POLICY "Allow all standby" ON public.claim_standby FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
 GRANT USAGE, SELECT ON SEQUENCE public.claim_id_seq TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.login_intern(TEXT, TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.recalculate_claim_totals(UUID) TO anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
 
 -- ============================================================================
 -- Supabase Storage Bucket for Supporting Documents (Receipts / Timesheets)
@@ -525,3 +590,5 @@ DROP POLICY IF EXISTS "Allow delete claim documents" ON storage.objects;
 CREATE POLICY "Allow delete claim documents"
 ON storage.objects FOR DELETE TO anon, authenticated
 USING (bucket_id = 'claim-documents');
+
+NOTIFY pgrst, 'reload schema';

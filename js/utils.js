@@ -186,6 +186,8 @@
                 return "status-text-approval";
             case "Verified/ Viewed":
                 return "status-text-verified";
+            case "Manager Approved":
+                return "status-text-verified";
             case "Approved":
                 return "status-text-approved";
             case "Rejected":

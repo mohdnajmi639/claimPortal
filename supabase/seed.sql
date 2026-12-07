@@ -3,19 +3,10 @@
 -- Run this AFTER schema.sql in Supabase Dashboard -> SQL Editor
 -- ============================================================================
 
--- 1. Inter-Department Charge Codes
-INSERT INTO public.charge_codes (code, department, description) VALUES
-    ('CC-IT-001', 'IT Infrastructure', 'End-User Computing & Laptop Deployment'),
-    ('CC-SVC-102', 'Managed Services', 'Service Desk & Field Support'),
-    ('CC-FIN-201', 'Finance & Admin', 'Corporate Administration & Billing'),
-    ('CC-HR-301', 'Human Resources', 'Internship & Talent Operations'),
-    ('CC-OPS-401', 'Operations', 'Data Center & Tower Operations')
-ON CONFLICT (code) DO NOTHING;
-
--- 2. Sample Intern & Approver Profiles
+-- 1. Sample Intern, Approval Manager & Finance Staff Accounts
 INSERT INTO public.interns (
     id, staff_id, full_name, ic_number, company, gdd, pl_code,
-    immediate_superior, approval_manager, basic_salary,
+    approval_manager, basic_salary,
     start_period, end_period, bank_name, bank_account_number, role, is_former
 ) VALUES
     (
@@ -26,7 +17,6 @@ INSERT INTO public.interns (
         'CTCMY',
         'TOWER-WP-FSKVDELL',
         'PL98DE1SVS',
-        'Lina Fadhilah Binti Umadi',
         'Low Keng Hooi',
         1200.00,
         '2026-09-02',
@@ -34,24 +24,6 @@ INSERT INTO public.interns (
         'Maybank Islamic Berhad',
         '162843246646',
         'intern',
-        FALSE
-    ),
-    (
-        '22222222-2222-4222-8222-222222222222',
-        'M1024',
-        'Lina Fadhilah Binti Umadi',
-        '880101-10-5678',
-        'CTCMY',
-        'TOWER-WP-FSKVDELL',
-        'PL98DE1SVS',
-        'Low Keng Hooi',
-        'Low Keng Hooi',
-        6500.00,
-        '2020-01-01',
-        '2030-12-31',
-        'Maybank Berhad',
-        '114012345678',
-        'approver',
         FALSE
     ),
     (
@@ -63,23 +35,42 @@ INSERT INTO public.interns (
         'TOWER-WP-FSKVDELL',
         'PL98DE1SVS',
         'Finance Director',
+        0.00,
+        NULL,
+        NULL,
+        '',
+        '',
+        'manager',
+        FALSE
+    ),
+    (
+        '44444444-4444-4444-8444-444444444444',
+        'F0201',
+        'Nurul Ain Binti Rahman',
+        '900312-10-4321',
+        'CTCMY',
+        'FINANCE-HQ',
+        'PL98FIN001',
         'Finance Director',
-        9500.00,
-        '2018-01-01',
-        '2030-12-31',
-        'CIMB Bank Berhad',
-        '701234567890',
-        'admin',
+        0.00,
+        NULL,
+        NULL,
+        '',
+        '',
+        'finance',
         FALSE
     )
-ON CONFLICT (staff_id) DO NOTHING;
+ON CONFLICT (staff_id) DO UPDATE SET
+    full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    approval_manager = EXCLUDED.approval_manager;
 
 -- 3. Sample Claims for Muhammad Najmi Bin Ismady
 INSERT INTO public.claims (
     id, claim_number, intern_id, claim_month, claim_year, status,
     date_applied, submission_date,
-    reimbursement_total, daily_total, overtime_total, mileage_total, traveling_total, standby_total, total_amount,
-    verified_by, approved_by
+    reimbursement_total, daily_total, overtime_total, mileage_total, total_amount,
+    approved_by, finance_approved_by
 ) VALUES
     (
         'aaaa1111-1111-4111-8111-111111111111',
@@ -87,8 +78,8 @@ INSERT INTO public.claims (
         '11111111-1111-4111-8111-111111111111',
         9, 2026, 'Approved',
         '2026-09-02', '2026-09-30',
-        38.00, 1160.00, 56.55, 0.00, 0.00, 0.00, 1254.55,
-        'Lina Fadhilah Binti Umadi', 'Low Keng Hooi'
+        38.00, 1160.00, 56.55, 0.00, 1254.55,
+        'Low Keng Hooi', 'Nurul Ain Binti Rahman'
     ),
     (
         'aaaa2222-2222-4222-8222-222222222222',
@@ -96,8 +87,8 @@ INSERT INTO public.claims (
         '11111111-1111-4111-8111-111111111111',
         10, 2026, 'Approved',
         '2026-10-08', '2026-10-31',
-        46.60, 1200.00, 0.00, 0.00, 0.00, 0.00, 1246.60,
-        'Lina Fadhilah Binti Umadi', 'Low Keng Hooi'
+        46.60, 1200.00, 0.00, 0.00, 1246.60,
+        'Low Keng Hooi', 'Nurul Ain Binti Rahman'
     ),
     (
         'aaaa3333-3333-4333-8333-333333333333',
@@ -105,19 +96,19 @@ INSERT INTO public.claims (
         '11111111-1111-4111-8111-111111111111',
         8, 2026, 'Pending for Submission',
         '2026-11-10', NULL,
-        0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00,
+        0.00, 0.00, 0.00, 0.00, 0.00,
         NULL, NULL
     )
 ON CONFLICT (claim_number) DO NOTHING;
 
--- 4. Line Items for Claim 01691 (Sep 2026 - RM 1,254.55)
+-- 3. Line Items for Claim 01691 (Sep 2026 - RM 1,254.55)
 INSERT INTO public.claim_reimbursements (
-    id, claim_id, claim_date, reimbursement_type, inter_dept_charge_code, project_code,
+    id, claim_id, claim_date, reimbursement_type,
     description, hp_operator, amount, gst_amount, total_amount, supp_doc_name
 ) VALUES (
     'bbbb1111-1111-4111-8111-111111111111',
     'aaaa1111-1111-4111-8111-111111111111',
-    '2026-09-02', 'Handphone charges', '', '',
+    '2026-09-02', 'Handphone charges',
     'Phone Bill (UMobile) (U-Mobile)', 'U-Mobile', 38.00, 0.00, 38.00, 'umobile-sep-2026.pdf'
 ) ON CONFLICT (id) DO NOTHING;
 

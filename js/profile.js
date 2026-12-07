@@ -55,7 +55,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
-        currentUser = window.AppAuth.requireAuth();
+        currentUser = window.AppAuth.requireIntern();
         if (!currentUser) return;
         window.AppAuth.renderHeaderUser();
 
@@ -67,7 +67,6 @@
 
         document.getElementById("prName").textContent = currentUser.full_name;
         document.getElementById("prCompany").textContent = currentUser.company || "CTCMY";
-        document.getElementById("prSuperior").textContent = currentUser.immediate_superior || "-";
         document.getElementById("prManager").textContent = currentUser.approval_manager || "-";
 
         const yearSel = document.getElementById("prYear");
