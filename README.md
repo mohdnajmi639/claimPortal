@@ -8,7 +8,7 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 - **Main Index (`main.html`)**:
   - Common Functions for Interns: Apply Claims, Edit Claims/Cancellation, My Claims Profile.
   - Common Functions for Staff (Approval Manager / Finance Staff): Claims Approval/Verify/View and Manage Interns & Profiles (no personal claim options for staff).
-  - Guides: Interactive **Internship Claim User Guide** and **Intern Timesheet - Daily Job Description** CSV generator.
+  - Guides: Role-specific user guide (Intern / Approval Manager / Finance Staff).
 - **Apply Claims (`apply-claims.html`)**:
   - **Step 1**: Bank Name / Bank Account verification, Month & Year selection, duplicate claim protection.
   - **Step 2 Multi-Tab Workspace**:

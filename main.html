@@ -30,7 +30,6 @@
                 <div class="index-section-header">Guides</div>
                 <ul class="index-list">
                     <li><a href="#" id="linkUserGuide">Internship Claim User Guide</a></li>
-                    <li class="intern-only-menu"><a href="#" id="linkTimesheet">Intern Timesheet - Daily Job Description</a></li>
                 </ul>
             </div>
 
@@ -88,47 +87,6 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" data-close-modal="userGuideModal">Close</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Intern Timesheet - Daily Job Description Modal -->
-    <div class="modal-backdrop" id="timesheetModal">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-header">
-                <h3>Intern Timesheet - Daily Job Description</h3>
-                <button type="button" class="modal-close-btn" data-close-modal="timesheetModal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p style="margin-top: 0; color: #4b5563;">
-                    Use this timesheet helper to record your daily attendance &amp; job descriptions, then export as CSV or print as PDF to attach in <strong>Daily Claims</strong>.
-                </p>
-                <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap;">
-                    <label>Month:
-                        <select id="tsMonth"></select>
-                    </label>
-                    <label>Year:
-                        <select id="tsYear"></select>
-                    </label>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnGenerateTimesheet">Generate Days</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="btnExportTimesheetCsv">Download CSV</button>
-                </div>
-                <div class="table-scroll" style="max-height: 360px;">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 95px;">Date</th>
-                                <th style="width: 70px;">Day</th>
-                                <th style="width: 110px;">Status</th>
-                                <th>Daily Job Description</th>
-                            </tr>
-                        </thead>
-                        <tbody id="timesheetBody"></tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-close-modal="timesheetModal">Close</button>
             </div>
         </div>
     </div>
