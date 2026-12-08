@@ -1,5 +1,5 @@
 /**
- * Login Page Logic (Web Claim Application)
+ * Login Page Logic (MyInternClaim)
  */
 (function () {
     const { showToast } = window.AppUtils;
@@ -15,7 +15,12 @@
     }
 
     async function checkConnectionBanner() {
-        const cfg = await window.AppSupabase.resolveConfig();
+        let cfg = null;
+        try {
+            cfg = await window.AppSupabase.resolveConfig();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
         const banner = document.getElementById("supabaseNotice");
         if (!cfg && banner) {
             banner.style.display = "flex";
@@ -66,7 +71,7 @@
 
             const profile = Array.isArray(data) ? data[0] : data;
             if (!profile) {
-                showToast("No matching intern record found. Check Name/IC or use 'Former Intern at CTC?'.", "error");
+                showToast("No matching record found. Please check your Name and IC Number.", "error");
                 return;
             }
 
@@ -148,9 +153,10 @@
         document.getElementById("loginForm").addEventListener("submit", handleLogin);
         document.getElementById("registerInternForm").addEventListener("submit", handleRegister);
 
-        document.getElementById("btnFormerIntern").addEventListener("click", () => {
-            openModal("formerInternModal");
-        });
+        const formerBtn = document.getElementById("btnFormerIntern");
+        if (formerBtn) {
+            formerBtn.addEventListener("click", () => openModal("formerInternModal"));
+        }
 
         document.getElementById("btnOpenSetupBanner").addEventListener("click", () => {
             openModal("supabaseSetupModal");
@@ -175,7 +181,12 @@
             e.preventDefault();
             const url = document.getElementById("cfgSupabaseUrl").value.trim();
             const key = document.getElementById("cfgSupabaseKey").value.trim();
-            window.AppSupabase.saveLocalConfig(url, key);
+            try {
+                window.AppSupabase.saveLocalConfig(url, key);
+            } catch (err) {
+                showToast(err.message, "error");
+                return;
+            }
             closeModal("supabaseSetupModal");
             await checkConnectionBanner();
             showToast("Supabase configuration saved.", "success");

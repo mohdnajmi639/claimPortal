@@ -1,10 +1,10 @@
-# MY Intern Claims Application (Internship Allowance & Claim Management System)
+# MyInternClaim (Internship Allowance & Claim Management System)
 
 A full-featured Internship Allowance and Claim Management System built with **HTML, CSS, Vanilla JavaScript**, **Supabase** (PostgreSQL + Storage + RPC), and **Vercel**-ready deployment.
 
 ## Features
 
-- **Web Claim Application Login (`index.html`)**: Name + IC Number verification via Supabase RPC, plus **Former / New Intern Registration** and browser/Vercel Supabase setup support.
+- **MyInternClaim Login (`index.html`)**: Name + IC Number verification via Supabase RPC, plus browser/Vercel Supabase setup support.
 - **Main Index (`main.html`)**:
   - Common Functions for Interns: Apply Claims, Edit Claims/Cancellation, My Claims Profile.
   - Common Functions for Staff (Approval Manager / Finance Staff): Claims Approval/Verify/View and Manage Interns & Profiles (no personal claim options for staff).
@@ -19,7 +19,7 @@ A full-featured Internship Allowance and Claim Management System built with **HT
     5. **To Approve/Print**: Claims Summary, 3-month overdue validation, and **Send for Approval/Print**.
 - **Claims Amendment / Cancellation (`edit-claims.html`)**: Edit or cancel `Pending for Submission` / `New` drafts; view Rejected/Cancelled claims.
 - **My Claims Profile (`profile.html`) & Printable Details (`profile-details.html`)**: Yearly overview, approved total, itemized breakdown, supporting document links, and printable claim form with Intern, Approval Manager, and Finance Staff signature blocks.
-- **Claims Approval / Verify / View (`approval.html`) & Intern Management (`interns.html`)**: Two-stage approval flow (Approval Manager → Finance Staff) and intern profile management.
+- **Claims Approval/Verify/View (`approval.html`) & Intern Management (`interns.html`)**: Two-stage approval flow (Approval Manager → Finance Staff; both can retract their own approval) and intern profile management.
 
 ---
 
@@ -50,16 +50,16 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 
 ---
 
-## 3. Running Locally (Laragon / Static Server / Vercel CLI)
+## 3. Running Locally
 
-- **Option A (Vercel CLI)**:
+- **Option A (Node 18+)**: copy `.env.example` to `.env`, fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY`, then:
   ```bash
-  vercel dev
+  npm start        # http://localhost:3000 (static files + /api/config)
   ```
-  *(Reads `.env` / Vercel env vars and serves `/api/config` + static files.)*
-- **Option B (Laragon / Apache / `npx serve`)**:
-  - Open the project URL in your browser (e.g., `http://localhost/claimPortal/claimPortal/` or `http://localhost:3000`).
-  - Either fill in `js/config.js` locally OR click **Supabase Setup** on the login page to enter your Supabase URL & Anon Key.
+- **Option B (no Node)**: `python3 -m http.server 3000`, then either fill in `js/config.js` or click **Configure** on the login page to enter your URL & anon key (saved in browser localStorage).
+- **Option C**: `vercel dev` (reads `.env` / Vercel env vars).
+
+> Only use the **anon / publishable** key. Secret / `service_role` keys are rejected (browser and `/api/config`) with "Forbidden use of secret API key in browser".
 
 ---
 
@@ -68,7 +68,7 @@ A full-featured Internship Allowance and Claim Management System built with **HT
 - **Intern** (can apply, edit, and view own claims):
   - Name: `Muhammad Najmi Bin Ismady`
   - IC Number: `030514-10-1234`
-- **Approval Manager** (can manage interns and verify/approve claims to `Verified/ Viewed`):
+- **Approval Manager** (can manage interns and verify/approve claims to `Verified/Viewed`):
   - Name: `Ahmad Faizal Bin Hassan`
   - IC Number: `800505-14-9999`
 - **Finance Staff** (can manage interns and give final approval `Approved` after Manager approval):

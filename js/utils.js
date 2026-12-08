@@ -184,7 +184,7 @@
                 return "status-text-pending";
             case "Pending for Approval":
                 return "status-text-approval";
-            case "Verified/ Viewed":
+            case "Verified/Viewed":
                 return "status-text-verified";
             case "Approved":
                 return "status-text-approved";

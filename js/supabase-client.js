@@ -10,6 +10,27 @@
     const BUCKET_NAME = "claim-documents";
     let clientPromise = null;
 
+    // Secret / service_role keys must never be used in the browser.
+    function isPrivilegedKey(key) {
+        key = (key || "").trim();
+        if (!key) return false;
+        if (key.startsWith("sb_secret_")) return true;
+        const parts = key.split(".");
+        if (parts.length === 3) {
+            try {
+                const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+                const payload = JSON.parse(atob(b64));
+                return !!payload && payload.role === "service_role";
+            } catch (e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    const SECRET_KEY_MSG =
+        "Forbidden: a secret/service_role API key cannot be used in the browser. Use the anon (public) or publishable key from Supabase > Project Settings > API.";
+
     function getLocalConfig() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -20,6 +41,9 @@
     }
 
     function saveLocalConfig(url, anonKey) {
+        if (isPrivilegedKey(anonKey)) {
+            throw new Error(SECRET_KEY_MSG);
+        }
         localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({ url: (url || "").trim(), anonKey: (anonKey || "").trim() })
@@ -32,7 +56,7 @@
         clientPromise = null;
     }
 
-    async function resolveConfig() {
+    async function resolveConfigRaw() {
         const staticCfg = window.SUPABASE_CONFIG || {};
         if (staticCfg.url && staticCfg.anonKey) {
             return { url: staticCfg.url.trim(), anonKey: staticCfg.anonKey.trim(), source: "config.js" };
@@ -60,6 +84,15 @@
         }
 
         return null;
+    }
+
+    async function resolveConfig() {
+        const cfg = await resolveConfigRaw();
+        if (cfg && isPrivilegedKey(cfg.anonKey)) {
+            if (cfg.source === "localStorage") clearLocalConfig();
+            throw new Error(SECRET_KEY_MSG + " (source: " + cfg.source + ")");
+        }
+        return cfg;
     }
 
     async function getSupabaseClient() {
@@ -117,6 +150,7 @@
     window.AppSupabase = {
         getClient: getSupabaseClient,
         resolveConfig,
+        isPrivilegedKey,
         saveLocalConfig,
         clearLocalConfig,
         uploadSupportingDocument,

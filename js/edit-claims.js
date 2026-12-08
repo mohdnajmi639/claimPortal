@@ -65,19 +65,20 @@
             btn.addEventListener("click", async () => {
                 const claimId = btn.dataset.cancelId;
                 const claimNo = btn.dataset.claimNo;
-                if (!confirm(`Cancel claim ${claimNo}? This will mark the draft claim as Cancelled.`)) return;
+                if (!confirm(`Cancel and remove draft claim ${claimNo}? This will permanently delete the draft claim.`)) return;
 
-                const { error: updErr } = await sb
+                const { error: delErr } = await sb
                     .from("claims")
-                    .update({ status: "Cancelled", updated_at: new Date().toISOString() })
+                    .delete()
                     .eq("id", claimId)
-                    .eq("intern_id", currentUser.id);
+                    .eq("intern_id", currentUser.id)
+                    .in("status", ["New", "Pending for Submission"]);
 
-                if (updErr) {
-                    showToast(updErr.message, "error");
+                if (delErr) {
+                    showToast(delErr.message, "error");
                     return;
                 }
-                showToast(`Claim ${claimNo} cancelled.`, "info");
+                showToast(`Draft claim ${claimNo} removed.`, "info");
                 await loadActiveClaims(document.getElementById("edYear").value);
             });
         });
@@ -90,7 +91,7 @@
             .select("*")
             .eq("intern_id", currentUser.id)
             .eq("claim_year", Number(year))
-            .in("status", ["Rejected", "Cancelled"])
+            .eq("status", "Rejected")
             .order("claim_month", { ascending: true });
 
         if (error) {
@@ -115,6 +116,7 @@
                 <td>
                     <span class="${getStatusClass(c.status)}">${escapeHtml(c.status)}</span>
                     ${c.rejection_reason ? `<div style="font-size: 11px; color: #6b7280;">Reason: ${escapeHtml(c.rejection_reason)}</div>` : ""}
+                    ${c.status === "Rejected" ? `<div style="margin-top: 4px;"><a href="apply-claims.html" class="btn btn-primary btn-xs">Apply New Claim</a></div>` : ""}
                 </td>
             </tr>`
             )

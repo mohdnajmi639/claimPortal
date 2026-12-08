@@ -1,5 +1,5 @@
 /* ============================================================================
-   MY Intern Claims Application - Global Stylesheet
+   MyInternClaim - Global Stylesheet
    ============================================================================ */
 
 :root {
@@ -54,7 +54,7 @@ a:hover {
 }
 
 /* ============================================================================
-   Login Page (Web Claim Application)
+   Login Page (MyInternClaim)
    ============================================================================ */
 body.login-page {
     background: linear-gradient(135deg, var(--bg-login-top) 0%, var(--bg-login-bottom) 100%);
@@ -1026,7 +1026,7 @@ input.readonly-light {
 
 .toast-container {
     position: fixed;
-    top: 16px;
+    bottom: 16px;
     right: 16px;
     z-index: 2000;
     display: flex;

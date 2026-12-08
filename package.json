@@ -2,8 +2,12 @@
   "name": "claim-portal",
   "version": "1.0.0",
   "private": true,
-  "description": "MY Intern Claims Application - static HTML/CSS/JS frontend with Supabase backend",
+  "description": "MyInternClaim - static HTML/CSS/JS frontend with Supabase backend",
+  "scripts": {
+    "start": "node dev-server.js",
+    "dev": "node dev-server.js"
+  },
   "engines": {
-    "node": "20.x"
+    "node": ">=18"
   }
 }

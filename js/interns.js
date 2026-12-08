@@ -12,7 +12,11 @@
     } = window.AppUtils;
 
     let sb = null;
+    let currentUser = null;
+    let isManager = false;
+    let isFinance = false;
     let allInterns = [];
+    let allManagers = [];
 
     function openModal(id) {
         const el = document.getElementById(id);
@@ -99,6 +103,10 @@
     }
 
     function openAddIntern() {
+        if (!isManager) {
+            showToast("Only Approval Managers can add interns.", "error");
+            return;
+        }
         document.getElementById("internModalTitle").textContent = "Add New Intern";
         document.getElementById("editInternId").value = "";
         document.getElementById("mStaffId").value = "";
@@ -106,9 +114,12 @@
         document.getElementById("mIcNumber").value = "";
         document.getElementById("mIcNumber").required = true;
         document.getElementById("mIcLabel").textContent = "IC Number *";
-        document.getElementById("mCompany").value = "CTCMY";
-        document.getElementById("mDepartment").value = "Information Technology";
-        document.getElementById("mManager").value = "Ahmad Faizal Bin Hassan";
+        document.getElementById("mCompany").value = currentUser.company || "CTCMY";
+        document.getElementById("mDepartment").value = currentUser.department_name || "Information Technology";
+        const mgrInput = document.getElementById("mManager");
+        mgrInput.value = currentUser.full_name;
+        mgrInput.readOnly = true;
+        mgrInput.style.backgroundColor = "#f3f4f6";
         document.getElementById("mSalary").value = "1200.00";
         document.getElementById("mStart").value = "";
         document.getElementById("mEnd").value = "";
@@ -131,7 +142,10 @@
         document.getElementById("mIcLabel").textContent = "New IC Number (leave blank to keep existing)";
         document.getElementById("mCompany").value = intern.company || "CTCMY";
         document.getElementById("mDepartment").value = intern.department_name || "";
-        document.getElementById("mManager").value = intern.approval_manager || "";
+        const mgrInput = document.getElementById("mManager");
+        mgrInput.value = intern.approval_manager || "";
+        mgrInput.readOnly = false;
+        mgrInput.style.backgroundColor = "";
         document.getElementById("mSalary").value = Number(intern.basic_salary || 1200).toFixed(2);
         document.getElementById("mStart").value = intern.start_period || "";
         document.getElementById("mEnd").value = intern.end_period || "";
@@ -144,10 +158,18 @@
     async function handleSaveIntern(e) {
         e.preventDefault();
         const id = document.getElementById("editInternId").value || null;
+        if (!id && !isManager) {
+            showToast("Only Approval Managers can add interns.", "error");
+            return;
+        }
         const btn = document.getElementById("btnSaveIntern");
         btn.disabled = true;
 
         try {
+            const approvalManager = !id && isManager
+                ? currentUser.full_name
+                : document.getElementById("mManager").value.trim();
+
             const { error } = await sb.rpc("staff_upsert_intern", {
                 p_id: id,
                 p_staff_id: document.getElementById("mStaffId").value.trim() || null,
@@ -155,7 +177,7 @@
                 p_ic_number: document.getElementById("mIcNumber").value.trim() || null,
                 p_company: document.getElementById("mCompany").value.trim(),
                 p_department_name: document.getElementById("mDepartment").value.trim(),
-                p_approval_manager: document.getElementById("mManager").value.trim(),
+                p_approval_manager: approvalManager,
                 p_basic_salary: Number(document.getElementById("mSalary").value) || 1200,
                 p_start_period: document.getElementById("mStart").value || null,
                 p_end_period: document.getElementById("mEnd").value || null,
@@ -174,6 +196,131 @@
         } finally {
             btn.disabled = false;
         }
+    }
+
+    async function loadManagers() {
+        if (!isFinance) return;
+        const { data, error } = await sb
+            .from("interns")
+            .select("id, staff_id, full_name, company, department_name, role")
+            .in("role", ["manager", "approver"])
+            .order("full_name", { ascending: true });
+
+        if (error) {
+            showToast(error.message, "error");
+            return;
+        }
+        allManagers = data || [];
+        renderManagersTable();
+    }
+
+    function renderManagersTable() {
+        const tbody = document.getElementById("managersTableBody");
+        if (!tbody) return;
+
+        if (allManagers.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-row">- No managers found -</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = allManagers
+            .map((m, idx) => `
+                <tr>
+                    <td>${idx + 1}.</td>
+                    <td><strong>${escapeHtml(m.staff_id)}</strong></td>
+                    <td>${escapeHtml(m.full_name)}</td>
+                    <td>${escapeHtml(m.company || "CTCMY")}<br><small>${escapeHtml(m.department_name || "-")}</small></td>
+                    <td>${escapeHtml(window.AppAuth.getRoleLabel(m.role))}</td>
+                    <td style="white-space: nowrap;">
+                        <button type="button" class="btn btn-primary btn-xs" data-edit-manager="${m.id}">Edit</button>
+                        <button type="button" class="btn btn-danger btn-xs" data-del-manager="${m.id}" data-manager-name="${escapeHtml(m.full_name)}">Delete</button>
+                    </td>
+                </tr>`)
+            .join("");
+
+        tbody.querySelectorAll("[data-edit-manager]").forEach((btn) => {
+            btn.addEventListener("click", () => openEditManager(btn.dataset.editManager));
+        });
+        tbody.querySelectorAll("[data-del-manager]").forEach((btn) => {
+            btn.addEventListener("click", () => deleteManager(btn.dataset.delManager, btn.dataset.managerName));
+        });
+    }
+
+    function openAddManager() {
+        if (!isFinance) {
+            showToast("Only Finance Staff can add managers.", "error");
+            return;
+        }
+        document.getElementById("managerModalTitle").textContent = "Add New Manager";
+        document.getElementById("editManagerId").value = "";
+        document.getElementById("mgrStaffId").value = "";
+        document.getElementById("mgrFullName").value = "";
+        document.getElementById("mgrIcNumber").value = "";
+        document.getElementById("mgrIcNumber").required = true;
+        document.getElementById("mgrIcLabel").textContent = "IC Number *";
+        document.getElementById("mgrCompany").value = currentUser.company || "CTCMY";
+        document.getElementById("mgrDepartment").value = "Information Technology";
+        openModal("managerFormModal");
+    }
+
+    function openEditManager(managerId) {
+        const mgr = allManagers.find((m) => m.id === managerId);
+        if (!mgr) return;
+
+        document.getElementById("managerModalTitle").textContent = `Edit Manager (${mgr.staff_id})`;
+        document.getElementById("editManagerId").value = mgr.id;
+        document.getElementById("mgrStaffId").value = mgr.staff_id || "";
+        document.getElementById("mgrFullName").value = mgr.full_name || "";
+        document.getElementById("mgrIcNumber").value = "";
+        document.getElementById("mgrIcNumber").required = false;
+        document.getElementById("mgrIcLabel").textContent = "New IC Number (leave blank to keep existing)";
+        document.getElementById("mgrCompany").value = mgr.company || "CTCMY";
+        document.getElementById("mgrDepartment").value = mgr.department_name || "";
+        openModal("managerFormModal");
+    }
+
+    async function handleSaveManager(e) {
+        e.preventDefault();
+        if (!isFinance) {
+            showToast("Only Finance Staff can manage managers.", "error");
+            return;
+        }
+        const id = document.getElementById("editManagerId").value || null;
+        const btn = document.getElementById("btnSaveManager");
+        btn.disabled = true;
+
+        try {
+            const { error } = await sb.rpc("staff_upsert_manager", {
+                p_id: id,
+                p_staff_id: document.getElementById("mgrStaffId").value.trim() || null,
+                p_full_name: document.getElementById("mgrFullName").value.trim(),
+                p_ic_number: document.getElementById("mgrIcNumber").value.trim() || null,
+                p_company: document.getElementById("mgrCompany").value.trim(),
+                p_department_name: document.getElementById("mgrDepartment").value.trim()
+            });
+
+            if (error) throw new Error(error.message);
+
+            closeModal("managerFormModal");
+            showToast(id ? "Manager profile updated." : "New manager added.", "success");
+            await loadManagers();
+        } catch (err) {
+            showToast(err.message || "Failed to save manager.", "error");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function deleteManager(managerId, managerName) {
+        if (!isFinance) return;
+        if (!confirm(`Delete manager profile "${managerName}"?`)) return;
+        const { error } = await sb.from("interns").delete().eq("id", managerId).in("role", ["manager", "approver"]);
+        if (error) {
+            showToast(error.message, "error");
+            return;
+        }
+        showToast("Manager profile deleted.", "info");
+        await loadManagers();
     }
 
     async function viewInternClaims(internId, internName) {
@@ -225,9 +372,12 @@
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
-        const user = window.AppAuth.requireStaff();
-        if (!user) return;
+        currentUser = window.AppAuth.requireStaff();
+        if (!currentUser) return;
         window.AppAuth.renderHeaderUser();
+
+        isManager = window.AppAuth.isManagerRole(currentUser);
+        isFinance = window.AppAuth.isFinanceRole(currentUser);
 
         sb = await window.AppSupabase.getClient();
         if (!sb) {
@@ -235,14 +385,35 @@
             return;
         }
 
+        const btnAddIntern = document.getElementById("btnAddIntern");
+        const btnAddManager = document.getElementById("btnAddManager");
+        const managersSection = document.getElementById("managersSection");
+
+        if (isManager && btnAddIntern) {
+            btnAddIntern.style.display = "";
+            btnAddIntern.addEventListener("click", openAddIntern);
+        }
+        if (isFinance) {
+            if (btnAddManager) {
+                btnAddManager.style.display = "";
+                btnAddManager.addEventListener("click", openAddManager);
+            }
+            if (managersSection) {
+                managersSection.style.display = "";
+            }
+        }
+
         document.getElementById("internSearch").addEventListener("input", renderInternsTable);
         document.getElementById("internTypeFilter").addEventListener("change", renderInternsTable);
-        document.getElementById("btnAddIntern").addEventListener("click", openAddIntern);
         document.getElementById("internManageForm").addEventListener("submit", handleSaveIntern);
+        document.getElementById("managerManageForm").addEventListener("submit", handleSaveManager);
         document.querySelectorAll("[data-close-modal]").forEach((btn) => {
             btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
         });
 
         await loadInterns();
+        if (isFinance) {
+            await loadManagers();
+        }
     });
 })();

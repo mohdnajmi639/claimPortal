@@ -1,5 +1,5 @@
 -- ============================================================================
--- MY Intern Claims Application - Sample Seed Data
+-- MyInternClaim - Sample Seed Data
 -- Run this AFTER schema.sql in Supabase Dashboard -> SQL Editor
 -- ============================================================================
 
@@ -59,6 +59,7 @@ INSERT INTO public.interns (
     )
 ON CONFLICT (staff_id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
+    ic_number = EXCLUDED.ic_number,
     department_name = EXCLUDED.department_name,
     role = EXCLUDED.role,
     approval_manager = EXCLUDED.approval_manager;

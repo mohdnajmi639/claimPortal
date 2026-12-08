@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MY Intern Claims Application - Manage Interns &amp; Profiles</title>
+    <title>MyInternClaim - Manage Interns &amp; Profiles</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
     <div class="app-container">
         <div class="page-header-bar">
-            <h1 class="page-title">MY Intern Claims Application - Manage Interns &amp; Profiles</h1>
+            <h1 class="page-title">MyInternClaim - Manage Interns &amp; Profiles</h1>
             <div class="header-user-actions" id="headerUserActions"></div>
         </div>
 
@@ -24,8 +24,8 @@
                     </select>
                 </div>
                 <div style="display: flex; gap: 8px;">
-                    <button type="button" class="btn btn-primary" id="btnAddIntern">+ Add Intern</button>
-                    <a href="approval.html" class="btn btn-outline">Claims Approval Queue</a>
+                    <button type="button" class="btn btn-primary" id="btnAddIntern" style="display: none;">+ Add Intern</button>
+                    <button type="button" class="btn btn-primary" id="btnAddManager" style="display: none;">+ Add Manager</button>
                 </div>
             </div>
 
@@ -49,6 +49,27 @@
                         <tr><td colspan="10" class="empty-row">Loading interns...</td></tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div id="managersSection" style="display: none; margin-top: 24px;">
+                <h3 style="margin: 0 0 10px 0; font-size: 15px; color: #1e3a5f;">Approval Managers</h3>
+                <div class="table-scroll">
+                    <table class="data-table striped-alt">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Staff ID</th>
+                                <th>Full Name</th>
+                                <th>Company / Department Name</th>
+                                <th>Role</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="managersTableBody">
+                            <tr><td colspan="6" class="empty-row">Loading managers...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <div class="center-actions" style="margin-top: 20px;">
@@ -121,6 +142,47 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-close-modal="internFormModal">Cancel</button>
                     <button type="submit" class="btn btn-primary" id="btnSaveIntern">Save Intern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add / Edit Manager Modal (Finance Only) -->
+    <div class="modal-backdrop" id="managerFormModal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="managerModalTitle">Add New Manager</h3>
+                <button type="button" class="modal-close-btn" data-close-modal="managerFormModal">&times;</button>
+            </div>
+            <form id="managerManageForm">
+                <input type="hidden" id="editManagerId">
+                <div class="modal-body">
+                    <div class="form-grid-2">
+                        <div class="form-field">
+                            <label for="mgrStaffId">Staff ID (auto if blank)</label>
+                            <input type="text" id="mgrStaffId" placeholder="e.g. M0512">
+                        </div>
+                        <div class="form-field">
+                            <label for="mgrFullName">Full Name (as per IC) *</label>
+                            <input type="text" id="mgrFullName" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="mgrIcNumber" id="mgrIcLabel">IC Number *</label>
+                            <input type="text" id="mgrIcNumber" placeholder="e.g. 800505-14-9999">
+                        </div>
+                        <div class="form-field">
+                            <label for="mgrCompany">Company</label>
+                            <input type="text" id="mgrCompany" value="CTCMY">
+                        </div>
+                        <div class="form-field">
+                            <label for="mgrDepartment">Department Name</label>
+                            <input type="text" id="mgrDepartment" value="Information Technology">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal="managerFormModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnSaveManager">Save Manager</button>
                 </div>
             </form>
         </div>

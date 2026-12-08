@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MY Intern Claims Application - Main Index</title>
+    <title>MyInternClaim - Main Index</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
     <div class="app-container">
         <div class="page-header-bar">
-            <h1 class="page-title">MY Intern Claims Application - Main Index</h1>
+            <h1 class="page-title">MyInternClaim - Main Index</h1>
             <div class="header-user-actions" id="headerUserActions"></div>
         </div>
 
@@ -21,7 +21,7 @@
                     <li class="intern-only-menu"><a href="edit-claims.html">Edit Claims/ Cancellation</a></li>
                     <li class="intern-only-menu"><a href="profile.html">My Claims Profile</a></li>
                     <li id="approvalMenuItem">
-                        <span class="disabled-link">Claims Approval/ Verify/ View</span>
+                        <span class="disabled-link">Claims Approval/Verify/View</span>
                     </li>
                 </ul>
             </div>
@@ -30,7 +30,7 @@
                 <div class="index-section-header">Guides</div>
                 <ul class="index-list">
                     <li><a href="#" id="linkUserGuide">Internship Claim User Guide</a></li>
-                    <li><a href="#" id="linkTimesheet">Intern Timesheet - Daily Job Description</a></li>
+                    <li class="intern-only-menu"><a href="#" id="linkTimesheet">Intern Timesheet - Daily Job Description</a></li>
                 </ul>
             </div>
 
@@ -68,10 +68,10 @@
     <div class="modal-backdrop" id="userGuideModal">
         <div class="modal-dialog modal-lg">
             <div class="modal-header">
-                <h3>Internship Claim User Guide</h3>
+                <h3 id="userGuideTitle">Internship Claim User Guide</h3>
                 <button type="button" class="modal-close-btn" data-close-modal="userGuideModal">&times;</button>
             </div>
-            <div class="modal-body" style="line-height: 1.6;">
+            <div class="modal-body" id="userGuideBody" style="line-height: 1.6;">
                 <h4 style="margin-top: 0; color: #0369a1;">How to Submit Monthly Intern Claims</h4>
                 <ol style="padding-left: 18px;">
                     <li><strong>Step 1 — Select Claim Month &amp; Year:</strong> Go to <em>Apply Claims</em>, verify your Bank Name and Bank Account Number, select the Month and Year, then click <strong>Yes</strong>.</li>

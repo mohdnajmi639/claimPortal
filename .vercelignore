@@ -5,3 +5,5 @@ README.md
 .env
 .env.*
 .git
+dev-server.js
+.env.example

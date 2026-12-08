@@ -1,8 +1,8 @@
 /**
- * Claims Approval / Verify / View Page Logic
+ * Claims Approval/Verify/View Page Logic
  * Two-stage approval flow:
- *  1. Approval Manager (role: manager/approver): Pending for Approval -> Verified/ Viewed (can be retracted)
- *  2. Finance Staff (role: finance): Verified/ Viewed -> Approved
+ *  1. Approval Manager (role: manager/approver): Pending for Approval -> Verified/Viewed (can be retracted)
+ *  2. Finance Staff (role: finance): Verified/Viewed -> Approved (can be retracted back to Verified/Viewed)
  */
 (function () {
     const {
@@ -63,20 +63,30 @@
                 actionButtons += ` <button type="button" class="btn btn-outline btn-xs" data-ts-claim-id="${c.id}" data-ts-label="${escapeHtml(c.claim_number)} - ${escapeHtml(c.interns?.full_name || "")} (${getMonthName(c.claim_month)} ${c.claim_year})">Timesheet</button>`;
 
                 if (isManager && c.status === "Pending for Approval") {
-                    actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#0284c7;" data-mgr-approve-id="${c.id}">Manager Approve</button>`;
+                    actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#0284c7;" data-mgr-approve-id="${c.id}">Approve</button>`;
                     actionButtons += ` <button type="button" class="btn btn-danger btn-xs" data-reject-id="${c.id}">Reject</button>`;
-                } else if (isManager && c.status === "Verified/ Viewed") {
+                } else if (isManager && c.status === "Verified/Viewed") {
                     actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-mgr-retract-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Approval</button>`;
+                } else if (isManager && c.status === "Rejected" && !c.approved_by) {
+                    actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-mgr-retract-reject-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Rejection</button>`;
                 }
 
                 if (isFinance) {
-                    if (c.status === "Verified/ Viewed") {
-                        actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#16a34a;" data-fin-approve-id="${c.id}">Finance Approve</button>`;
+                    if (c.status === "Verified/Viewed") {
+                        actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#16a34a;" data-fin-approve-id="${c.id}">Approve</button>`;
                         actionButtons += ` <button type="button" class="btn btn-danger btn-xs" data-reject-id="${c.id}">Reject</button>`;
+                    } else if (c.status === "Approved") {
+                        actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-fin-retract-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Approval</button>`;
+                    } else if (c.status === "Rejected" && c.approved_by) {
+                        actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-fin-retract-reject-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Rejection</button>`;
                     } else if (c.status === "Pending for Approval") {
                         actionButtons += ` <span style="font-size:11px;color:#6b7280;margin-left:4px;">Awaiting Manager</span>`;
                     }
                 }
+
+                const rejectReasonHtml = c.status === "Rejected" && c.rejection_reason
+                    ? `<div style="font-size: 11px; color: #6b7280; max-width: 180px; white-space: normal;">Reason: ${escapeHtml(c.rejection_reason)}</div>`
+                    : "";
 
                 return `
                     <tr>
@@ -87,7 +97,7 @@
                         <td>${formatDateMY(c.submission_date || c.date_applied)}</td>
                         <td class="text-right">${formatCurrency(c.total_amount)}</td>
                         <td style="font-size: 11px;">${mgrInfo}${finInfo}</td>
-                        <td><span class="${getStatusClass(c.status)}">${escapeHtml(c.status)}</span></td>
+                        <td><span class="${getStatusClass(c.status)}">${escapeHtml(c.status)}</span>${rejectReasonHtml}</td>
                         <td style="white-space: nowrap;">${actionButtons}</td>
                     </tr>`;
             })
@@ -97,10 +107,19 @@
             btn.addEventListener("click", () => openTimesheetModal(btn.dataset.tsClaimId, btn.dataset.tsLabel));
         });
         tbody.querySelectorAll("[data-mgr-approve-id]").forEach((btn) => {
-            btn.addEventListener("click", () => updateClaimStatus(btn.dataset.mgrApproveId, "Verified/ Viewed"));
+            btn.addEventListener("click", () => updateClaimStatus(btn.dataset.mgrApproveId, "Verified/Viewed"));
         });
         tbody.querySelectorAll("[data-mgr-retract-id]").forEach((btn) => {
             btn.addEventListener("click", () => retractManagerApproval(btn.dataset.mgrRetractId, btn.dataset.claimNo));
+        });
+        tbody.querySelectorAll("[data-mgr-retract-reject-id]").forEach((btn) => {
+            btn.addEventListener("click", () => retractRejection(btn.dataset.mgrRetractRejectId, btn.dataset.claimNo, "Pending for Approval"));
+        });
+        tbody.querySelectorAll("[data-fin-retract-id]").forEach((btn) => {
+            btn.addEventListener("click", () => retractFinanceApproval(btn.dataset.finRetractId, btn.dataset.claimNo));
+        });
+        tbody.querySelectorAll("[data-fin-retract-reject-id]").forEach((btn) => {
+            btn.addEventListener("click", () => retractRejection(btn.dataset.finRetractRejectId, btn.dataset.claimNo, "Verified/Viewed"));
         });
         tbody.querySelectorAll("[data-fin-approve-id]").forEach((btn) => {
             btn.addEventListener("click", () => updateClaimStatus(btn.dataset.finApproveId, "Approved"));
@@ -187,7 +206,7 @@
                 updated_at: new Date().toISOString()
             })
             .eq("id", claimId)
-            .eq("status", "Verified/ Viewed")
+            .eq("status", "Verified/Viewed")
             .select("id");
 
         if (error) {
@@ -195,11 +214,79 @@
             return;
         }
         if (!data || data.length === 0) {
-            showToast("Cannot retract: claim is no longer in 'Verified/ Viewed' status (it may already be finalized by Finance).", "warning");
+            showToast("Cannot retract: claim is no longer in 'Verified/Viewed' status (it may already be finalized by Finance).", "warning");
             await loadApprovalClaims();
             return;
         }
         showToast(`Manager approval retracted for claim ${claimNo}.`, "info");
+        await loadApprovalClaims();
+    }
+
+    async function retractFinanceApproval(claimId, claimNo) {
+        if (!confirm(`Retract Finance Approval for claim ${claimNo} and return it to "Verified/Viewed"?`)) {
+            return;
+        }
+        const { data, error } = await sb
+            .from("claims")
+            .update({
+                status: "Verified/Viewed",
+                finance_approved_by: null,
+                finance_approved_at: null,
+                updated_at: new Date().toISOString()
+            })
+            .eq("id", claimId)
+            .eq("status", "Approved")
+            .select("id");
+
+        if (error) {
+            showToast(error.message, "error");
+            return;
+        }
+        if (!data || data.length === 0) {
+            showToast("Cannot retract: claim is no longer in 'Approved' status.", "warning");
+            await loadApprovalClaims();
+            return;
+        }
+        showToast(`Finance approval retracted for claim ${claimNo}.`, "info");
+        await loadApprovalClaims();
+    }
+
+    async function retractRejection(claimId, claimNo, targetStatus) {
+        if (!confirm(`Retract rejection for claim ${claimNo} and return it to "${targetStatus}"?`)) {
+            return;
+        }
+        let query = sb
+            .from("claims")
+            .update({
+                status: targetStatus,
+                rejection_reason: null,
+                updated_at: new Date().toISOString()
+            })
+            .eq("id", claimId)
+            .eq("status", "Rejected");
+
+        if (targetStatus === "Pending for Approval") {
+            query = query.is("approved_by", null);
+        } else {
+            query = query.not("approved_by", "is", null);
+        }
+
+        const { data, error } = await query.select("id");
+
+        if (error) {
+            if (error.code === "23505" || (error.message && error.message.includes("idx_unique_active_claim_month"))) {
+                showToast("Cannot retract rejection: the intern has already applied a new claim for this month/year.", "warning");
+                return;
+            }
+            showToast(error.message, "error");
+            return;
+        }
+        if (!data || data.length === 0) {
+            showToast("Cannot retract: claim is no longer in 'Rejected' status.", "warning");
+            await loadApprovalClaims();
+            return;
+        }
+        showToast(`Rejection retracted for claim ${claimNo}. Returned to "${targetStatus}".`, "info");
         await loadApprovalClaims();
     }
 
@@ -209,7 +296,7 @@
             updated_at: new Date().toISOString()
         };
 
-        if (newStatus === "Verified/ Viewed") {
+        if (newStatus === "Verified/Viewed") {
             updatePayload.verified_by = currentUser.full_name;
             updatePayload.verified_at = new Date().toISOString();
             updatePayload.approved_by = currentUser.full_name;
@@ -247,13 +334,13 @@
 
         const statusFilter = document.getElementById("apStatusFilter");
         if (currentUser.role === "finance") {
-            statusFilter.value = "Verified/ Viewed";
+            statusFilter.value = "Verified/Viewed";
             document.getElementById("apWorkflowHint").innerHTML =
-                "Finance Staff Queue: You can review all claims and give final <strong>Finance Approval</strong> on claims already marked <strong>Verified/ Viewed</strong> by the Approval Manager.";
+                "Finance Staff Queue: You can review all claims and give final <strong>Finance Approval</strong> on claims already marked <strong>Verified/Viewed</strong> by the Approval Manager. You can also retract <strong>Approved</strong> claims back to Verified/Viewed.";
         } else {
             statusFilter.value = "Pending for Approval";
             document.getElementById("apWorkflowHint").innerHTML =
-                "Approval Manager Queue: Verify/approve submitted intern claims (<strong>Verified/ Viewed</strong>) so Finance Staff can perform final approval. You can also retract <strong>Verified/ Viewed</strong> claims before Finance approval.";
+                "Approval Manager Queue: Verify/approve submitted intern claims (<strong>Verified/Viewed</strong>) so Finance Staff can perform final approval. You can also retract <strong>Verified/Viewed</strong> claims before Finance approval.";
         }
 
         const yearSel = document.getElementById("apYear");

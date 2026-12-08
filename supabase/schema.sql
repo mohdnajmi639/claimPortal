@@ -1,9 +1,9 @@
 -- ============================================================================
--- MY Intern Claims Application - Supabase PostgreSQL Schema
+-- MyInternClaim - Supabase PostgreSQL Schema
 -- Roles: intern, manager (Approval Manager), finance (Finance Staff)
 -- Approval Flow:
 --   Intern submits -> Pending for Approval
---   -> Approval Manager approves -> Verified/ Viewed
+--   -> Approval Manager approves -> Verified/Viewed
 --   -> Finance Staff approves -> Approved
 -- ============================================================================
 
@@ -75,17 +75,17 @@ ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_by TEXT;
 ALTER TABLE public.claims ADD COLUMN IF NOT EXISTS finance_approved_at TIMESTAMPTZ;
 ALTER TABLE public.claims DROP CONSTRAINT IF EXISTS claims_status_check;
 
--- Rename the old "Manager Approved" status to "Verified/ Viewed"
+-- Rename old "Manager Approved" / "Verified/ Viewed" statuses to "Verified/Viewed"
 UPDATE public.claims
-SET status = 'Verified/ Viewed', updated_at = NOW()
-WHERE status = 'Manager Approved';
+SET status = 'Verified/Viewed', updated_at = NOW()
+WHERE status IN ('Manager Approved', 'Verified/ Viewed');
 
 ALTER TABLE public.claims ADD CONSTRAINT claims_status_check
     CHECK (status IN (
         'New',
         'Pending for Submission',
         'Pending for Approval',
-        'Verified/ Viewed',
+        'Verified/Viewed',
         'Approved',
         'Rejected',
         'Cancelled'
@@ -298,7 +298,7 @@ SET search_path = public
 AS $$
 DECLARE
     v_clean_name TEXT := LOWER(TRIM(REGEXP_REPLACE(COALESCE(p_name, ''), '\s+', ' ', 'g')));
-    v_clean_ic TEXT := REGEXP_REPLACE(COALESCE(p_ic_number, ''), '[^0-9A-Za-z]', '', 'g');
+    v_clean_ic TEXT := UPPER(REGEXP_REPLACE(COALESCE(p_ic_number, ''), '[^0-9A-Za-z]', '', 'g'));
 BEGIN
     RETURN QUERY
     SELECT
@@ -317,7 +317,7 @@ BEGIN
         i.is_former
     FROM public.interns i
     WHERE LOWER(TRIM(REGEXP_REPLACE(i.full_name, '\s+', ' ', 'g'))) = v_clean_name
-      AND REGEXP_REPLACE(i.ic_number, '[^0-9A-Za-z]', '', 'g') = v_clean_ic
+      AND UPPER(REGEXP_REPLACE(i.ic_number, '[^0-9A-Za-z]', '', 'g')) = v_clean_ic
     LIMIT 1;
 END;
 $$;
@@ -507,6 +507,85 @@ BEGIN
 END;
 $$;
 
+-- Finance RPC to create or update an Approval Manager profile without exposing raw IC numbers on SELECT
+DROP FUNCTION IF EXISTS public.staff_upsert_manager(UUID, TEXT, TEXT, TEXT, TEXT, TEXT);
+CREATE OR REPLACE FUNCTION public.staff_upsert_manager(
+    p_id UUID DEFAULT NULL,
+    p_staff_id TEXT DEFAULT NULL,
+    p_full_name TEXT DEFAULT NULL,
+    p_ic_number TEXT DEFAULT NULL,
+    p_company TEXT DEFAULT 'CTCMY',
+    p_department_name TEXT DEFAULT 'Information Technology'
+)
+RETURNS TABLE (
+    id UUID,
+    staff_id TEXT,
+    full_name TEXT,
+    company TEXT,
+    department_name TEXT,
+    approval_manager TEXT,
+    role TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_target_id UUID;
+BEGIN
+    IF p_id IS NULL THEN
+        IF TRIM(COALESCE(p_full_name, '')) = '' OR TRIM(COALESCE(p_ic_number, '')) = '' THEN
+            RAISE EXCEPTION 'Full Name and IC Number are required when adding a new manager.';
+        END IF;
+
+        INSERT INTO public.interns (
+            staff_id, full_name, ic_number, company, department_name,
+            approval_manager, basic_salary, start_period, end_period,
+            bank_name, bank_account_number, role, is_former
+        )
+        VALUES (
+            COALESCE(NULLIF(TRIM(p_staff_id), ''), 'M' || LPAD((FLOOR(RANDOM() * 9000 + 1000))::INT::TEXT, 4, '0')),
+            TRIM(p_full_name),
+            TRIM(p_ic_number),
+            COALESCE(NULLIF(TRIM(p_company), ''), 'CTCMY'),
+            COALESCE(NULLIF(TRIM(p_department_name), ''), 'Information Technology'),
+            'Finance Director',
+            0.00,
+            NULL,
+            NULL,
+            '',
+            '',
+            'manager',
+            FALSE
+        )
+        RETURNING interns.id INTO v_target_id;
+    ELSE
+        UPDATE public.interns
+        SET
+            staff_id = COALESCE(NULLIF(TRIM(p_staff_id), ''), interns.staff_id),
+            full_name = COALESCE(NULLIF(TRIM(p_full_name), ''), interns.full_name),
+            ic_number = COALESCE(NULLIF(TRIM(p_ic_number), ''), interns.ic_number),
+            company = COALESCE(NULLIF(TRIM(p_company), ''), interns.company),
+            department_name = COALESCE(TRIM(p_department_name), interns.department_name),
+            updated_at = NOW()
+        WHERE interns.id = p_id
+          AND interns.role IN ('manager', 'approver')
+        RETURNING interns.id INTO v_target_id;
+
+        IF v_target_id IS NULL THEN
+            RAISE EXCEPTION 'Manager profile not found.';
+        END IF;
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        i.id, i.staff_id, i.full_name, i.company, i.department_name,
+        i.approval_manager, i.role
+    FROM public.interns i
+    WHERE i.id = v_target_id;
+END;
+$$;
+
 -- ============================================================================
 -- Row Level Security (RLS) & Explicit Privileges
 -- ============================================================================
@@ -544,7 +623,7 @@ DROP POLICY IF EXISTS "Allow update own bank info" ON public.interns;
 CREATE POLICY "Allow update own bank info" ON public.interns FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow delete intern profile" ON public.interns;
-CREATE POLICY "Allow delete intern profile" ON public.interns FOR DELETE TO anon, authenticated USING (role = 'intern');
+CREATE POLICY "Allow delete intern profile" ON public.interns FOR DELETE TO anon, authenticated USING (role IN ('intern', 'manager', 'approver'));
 
 DROP POLICY IF EXISTS "Allow all claims" ON public.claims;
 CREATE POLICY "Allow all claims" ON public.claims FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
@@ -565,6 +644,7 @@ GRANT USAGE, SELECT ON SEQUENCE public.claim_id_seq TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.login_intern(TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.register_intern(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.staff_upsert_intern(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC, DATE, DATE, TEXT, TEXT, BOOLEAN) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_upsert_manager(UUID, TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.recalculate_claim_totals(UUID) TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';
