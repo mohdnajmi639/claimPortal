@@ -9,14 +9,19 @@
 </head>
 
 <body class="login-page">
-    <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 460px; width: 100%;">
+    <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 400px; width: 100%;">
         <span>Supabase is not configured yet. Configure your project URL &amp; Anon Key to sign in.</span>
         <button type="button" class="btn btn-primary btn-sm" id="btnOpenSetupBanner">Configure</button>
     </div>
 
-    <div class="login-card">
-        <h1>MyInternClaim</h1>
-        <form id="loginForm" autocomplete="off">
+    <div class="login-wrap">
+        <div class="login-editorial-head">
+            <h1>MyInternClaim</h1>
+            <p>Internship Allowance &amp; Claim Portal</p>
+        </div>
+
+        <div class="login-card">
+            <form id="loginForm" autocomplete="off">
             <div class="login-form-group">
                 <label for="loginName">Name</label>
                 <input type="text" id="loginName" placeholder="Enter your Name as Per IC" required>
@@ -28,11 +33,12 @@
             <button type="submit" class="btn-login-proceed" id="btnProceed">Proceed</button>
         </form>
 
-        <div class="login-footer-links">
-            <div class="login-sub-actions">
-                <button type="button" id="btnDemoIntern">Demo Intern</button>
-                <button type="button" id="btnDemoManager">Demo Manager</button>
-                <button type="button" id="btnDemoFinance">Demo Finance</button>
+            <div class="login-footer-links">
+                <div class="login-sub-actions">
+                    <button type="button" id="btnDemoIntern">Demo Intern</button>
+                    <button type="button" id="btnDemoManager">Demo Manager</button>
+                    <button type="button" id="btnDemoFinance">Demo Finance</button>
+                </div>
             </div>
         </div>
     </div>

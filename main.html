@@ -6,62 +6,80 @@
     <title>MyInternClaim - Main Index</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-    <div class="app-container">
-        <div class="page-header-bar">
-            <h1 class="page-title">MyInternClaim - Main Index</h1>
-            <div class="header-user-actions" id="headerUserActions"></div>
-        </div>
-
-        <div class="card">
-            <div class="index-section">
-                <div class="index-section-header">Common Functions</div>
-                <ul class="index-list" id="commonFunctionsList">
-                    <li class="intern-only-menu"><a href="apply-claims.html">Apply Claims</a></li>
-                    <li class="intern-only-menu"><a href="edit-claims.html">Edit Claims/ Cancellation</a></li>
-                    <li class="intern-only-menu"><a href="profile.html">My Claims Profile</a></li>
-                    <li id="approvalMenuItem">
-                        <span class="disabled-link">Claims Approval/Verify/View</span>
-                    </li>
-                </ul>
-            </div>
-
-            <div class="index-section">
-                <div class="index-section-header">Guides</div>
-                <ul class="index-list">
-                    <li><a href="#" id="linkUserGuide">Internship Claim User Guide</a></li>
-                </ul>
-            </div>
-
-            <div class="notes-block">
-                <div class="notes-block-title">Note:</div>
-                <div class="note-item">
-                    <span class="info-badge">i</span>
-                    <span>All reimbursement claims must be supported by clear and legible official receipts.</span>
-                </div>
-                <div class="note-item">
-                    <span class="info-badge">i</span>
-                    <span>The Approval Manager approving the claim is responsible for verifying and confirming the accuracy of the claimed amount, followed by final Finance Staff approval.</span>
-                </div>
-                <div class="note-item note-danger">
-                    <span class="info-badge">i</span>
-                    <span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span>
-                </div>
-                <div class="note-item">
-                    <span class="info-badge">i</span>
-                    <span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span>
-                </div>
-                <div class="note-item">
-                    <span class="info-badge">i</span>
-                    <span>Approved timesheet with error - Reimburse on 30th/31st</span>
-                </div>
-                <div class="note-item">
-                    <span class="info-badge">i</span>
-                    <span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span>
-                </div>
+<body class="corp-body">
+    <header class="corp-header no-print">
+        <div class="corp-top-utility">
+            <div class="corp-top-inner">
+                <a href="main.html" class="corp-brand">MyInternClaim</a>
+                <div class="header-user-actions" id="headerUserActions"></div>
             </div>
         </div>
-    </div>
+        <div class="corp-subnav-bar">
+            <nav class="corp-nav" id="portalNav" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <div class="corp-page-head">
+            <h1 class="page-title">Main Index</h1>
+        </div>
+        <div class="dashboard-grid">
+            <div class="dashboard-primary">
+                <div class="card">
+                    <div class="index-section">
+                        <div class="index-section-header">Common Functions</div>
+                        <ul class="index-list" id="commonFunctionsList">
+                            <li class="intern-only-menu"><a href="apply-claims.html">Apply Claims</a></li>
+                            <li class="intern-only-menu"><a href="edit-claims.html">Edit Claims/ Cancellation</a></li>
+                            <li class="intern-only-menu"><a href="profile.html">My Claims Profile</a></li>
+                            <li id="approvalMenuItem">
+                                <span class="disabled-link">Claims Approval/Verify/View</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="index-section" style="margin-bottom: 0;">
+                        <div class="index-section-header">Guides</div>
+                        <ul class="index-list">
+                            <li><a href="#" id="linkUserGuide">Internship Claim User Guide</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-secondary">
+                <div class="card">
+                    <div class="notes-block" style="margin-top: 0;">
+                        <div class="notes-block-title">Policy &amp; Payout Schedule</div>
+                        <div class="note-item">
+                            <span class="info-badge">i</span>
+                            <span>All reimbursement claims must be supported by clear and legible official receipts.</span>
+                        </div>
+                        <div class="note-item">
+                            <span class="info-badge">i</span>
+                            <span>The Approval Manager approving the claim is responsible for verifying and confirming the accuracy of the claimed amount, followed by final Finance Staff approval.</span>
+                        </div>
+                        <div class="note-item note-danger">
+                            <span class="info-badge">i</span>
+                            <span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span>
+                        </div>
+                        <div class="note-item">
+                            <span class="info-badge">i</span>
+                            <span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span>
+                        </div>
+                        <div class="note-item">
+                            <span class="info-badge">i</span>
+                            <span>Approved timesheet with error - Reimburse on 30th/31st</span>
+                        </div>
+                        <div class="note-item">
+                            <span class="info-badge">i</span>
+                            <span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
 
     <!-- User Guide Modal -->
     <div class="modal-backdrop" id="userGuideModal">

@@ -6,11 +6,21 @@
     <title>MyInternClaim - Claims Amendment/ Cancellation</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-    <div class="app-container">
-        <div class="page-header-bar">
-            <h1 class="page-title">MyInternClaim - Claims Amendment/ Cancellation</h1>
-            <div class="header-user-actions" id="headerUserActions"></div>
+<body class="corp-body">
+    <header class="corp-header no-print">
+        <div class="corp-top-utility">
+            <div class="corp-top-inner">
+                <a href="main.html" class="corp-brand">MyInternClaim</a>
+                <div class="header-user-actions" id="headerUserActions"></div>
+            </div>
+        </div>
+        <div class="corp-subnav-bar">
+            <nav class="corp-nav" id="portalNav" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+    <main class="app-container">
+        <div class="corp-page-head">
+            <h1 class="page-title">Claims Amendment / Cancellation</h1>
         </div>
 
         <div class="card">
@@ -34,7 +44,7 @@
             </div>
 
             <div style="margin-bottom: 10px;">
-                <label style="font-weight: 700; color: #0284c7; margin-right: 12px;" for="edYear">Claims for the year:</label>
+                <label style="font-weight: 700; color: #141413; margin-right: 12px;" for="edYear">Claims for the year:</label>
                 <select id="edYear"></select>
             </div>
 
@@ -64,7 +74,7 @@
             </div>
 
             <div style="margin-bottom: 10px;">
-                <label style="font-weight: 700; color: #0284c7; margin-right: 12px;" for="edRejectedYear">Rejected Claims for the year:</label>
+                <label style="font-weight: 700; color: #141413; margin-right: 12px;" for="edRejectedYear">Rejected Claims for the year:</label>
                 <select id="edRejectedYear"></select>
             </div>
 
@@ -100,7 +110,7 @@
                 <a href="main.html" class="btn btn-primary">Return to Main Index</a>
             </div>
         </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/config.js"></script>

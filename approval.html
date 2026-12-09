@@ -6,11 +6,21 @@
     <title>MyInternClaim - Claims Approval/Verify/View</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-    <div class="app-container">
-        <div class="page-header-bar">
-            <h1 class="page-title">MyInternClaim - Claims Approval/Verify/View</h1>
-            <div class="header-user-actions" id="headerUserActions"></div>
+<body class="corp-body">
+    <header class="corp-header no-print">
+        <div class="corp-top-utility">
+            <div class="corp-top-inner">
+                <a href="main.html" class="corp-brand">MyInternClaim</a>
+                <div class="header-user-actions" id="headerUserActions"></div>
+            </div>
+        </div>
+        <div class="corp-subnav-bar">
+            <nav class="corp-nav" id="portalNav" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+    <main class="app-container">
+        <div class="corp-page-head">
+            <h1 class="page-title">Claims Approval/Verify/View</h1>
         </div>
 
         <div class="card">
@@ -80,7 +90,7 @@
                 <a href="main.html" class="btn btn-primary">Return to Main Index</a>
             </div>
         </div>
-    </div>
+    </main>
 
     <!-- Intern Timesheet Review Modal (for Manager & Finance) -->
     <div class="modal-backdrop" id="approvalTimesheetModal">

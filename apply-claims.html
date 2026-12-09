@@ -6,11 +6,21 @@
     <title>MyInternClaim - Apply Claims</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-    <div class="app-container">
-        <div class="page-header-bar">
-            <h1 class="page-title">MyInternClaim - Apply Claims</h1>
-            <div class="header-user-actions" id="headerUserActions"></div>
+<body class="corp-body">
+    <header class="corp-header no-print">
+        <div class="corp-top-utility">
+            <div class="corp-top-inner">
+                <a href="main.html" class="corp-brand">MyInternClaim</a>
+                <div class="header-user-actions" id="headerUserActions"></div>
+            </div>
+        </div>
+        <div class="corp-subnav-bar">
+            <nav class="corp-nav" id="portalNav" aria-label="Primary Navigation"></nav>
+        </div>
+    </header>
+    <main class="app-container">
+        <div class="corp-page-head">
+            <h1 class="page-title">Apply Claims</h1>
         </div>
 
         <!-- STEP 1: Month/Year & Bank Verification Card -->
@@ -198,7 +208,7 @@
                     <div class="daily-timesheet-box">
                         <div class="daily-timesheet-toolbar">
                             <div>
-                                <strong style="color: #0369a1; font-size: 13px;">Intern Timesheet - Daily Job Description</strong>
+                                <strong style="color: #141413; font-size: 13px;">Intern Timesheet - Daily Job Description</strong>
                                 <div style="font-size: 11.5px; color: #475569;" id="dailyTimesheetSubtitle">Auto-calculates your Daily Entitled Salary Payment</div>
                             </div>
                             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
@@ -395,7 +405,7 @@
                             </tr>
                             <tr class="summary-total-row">
                                 <td class="text-right">Total (RM) :</td>
-                                <td class="text-right" style="color: #2563eb;" id="sumGrandTotal">0.00</td>
+                                <td class="text-right" style="color: #141413;" id="sumGrandTotal">0.00</td>
                             </tr>
                         </tbody>
                     </table>
@@ -420,7 +430,7 @@
         <div class="center-actions">
             <a href="main.html" class="btn btn-primary">Return to Main Index</a>
         </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/config.js"></script>

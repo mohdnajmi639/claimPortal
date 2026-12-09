@@ -95,17 +95,48 @@
         window.location.href = "index.html";
     }
 
+    function renderPortalNav(user) {
+        const nav = document.getElementById("portalNav");
+        if (!nav || !user) return;
+
+        const path = (window.location.pathname.split("/").pop() || "main.html").toLowerCase();
+        const staff = isStaffRole(user);
+
+        const navItems = staff
+            ? [
+                { href: "main.html", label: "Main Index", match: ["main.html", ""] },
+                { href: "approval.html", label: "Claims Approval/Verify/View", match: ["approval.html", "profile-details.html"] },
+                { href: "interns.html", label: "Manage Interns & Profiles", match: ["interns.html"] }
+            ]
+            : [
+                { href: "main.html", label: "Main Index", match: ["main.html", ""] },
+                { href: "apply-claims.html", label: "Apply Claims", match: ["apply-claims.html"] },
+                { href: "edit-claims.html", label: "Edit Claims / Cancellation", match: ["edit-claims.html"] },
+                { href: "profile.html", label: "My Claims Profile", match: ["profile.html", "profile-details.html"] }
+            ];
+
+        nav.innerHTML = navItems
+            .map((item) => {
+                const active = item.match.includes(path) ? " active" : "";
+                return `<a href="${item.href}" class="corp-nav-link${active}">${item.label}</a>`;
+            })
+            .join("");
+    }
+
     function renderHeaderUser(containerId = "headerUserActions") {
         const container = document.getElementById(containerId);
         const user = getSession();
-        if (!container || !user) return;
+        if (!user) return;
         const roleLabel = getRoleLabel(user.role);
-        container.innerHTML = `
-            <span class="user-pill">${window.AppUtils.escapeHtml(user.full_name)} (${window.AppUtils.escapeHtml(user.staff_id)}) • ${roleLabel}</span>
-            <button type="button" class="btn btn-outline btn-sm" id="btnLogout">Logout</button>
-        `;
-        const btn = document.getElementById("btnLogout");
-        if (btn) btn.addEventListener("click", logout);
+        if (container) {
+            container.innerHTML = `
+                <span class="user-pill">${window.AppUtils.escapeHtml(user.full_name)} (${window.AppUtils.escapeHtml(user.staff_id)}) • ${roleLabel}</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btnLogout">Logout</button>
+            `;
+            const btn = document.getElementById("btnLogout");
+            if (btn) btn.addEventListener("click", logout);
+        }
+        renderPortalNav(user);
     }
 
     async function refreshSessionProfile() {
@@ -124,6 +155,7 @@
 
         if (!error && data) {
             setSession(data);
+            renderHeaderUser();
             return data;
         }
         return current;
