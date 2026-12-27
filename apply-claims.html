@@ -179,7 +179,7 @@
                         </div>
                         <div class="daily-form-row">
                             <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
-                            <input type="number" id="dailyEntitledDays" min="0" step="0.5" placeholder="e.g. 29">
+                            <input type="number" id="dailyEntitledDays" class="readonly-light text-right" min="0" step="0.5" placeholder="0" readonly title="Automatically computed from verified attendance records">
                         </div>
                         <div class="daily-form-row">
                             <label for="dailyTotalMonthDays">Total Day of the Month</label>
@@ -198,26 +198,39 @@
                     <div class="daily-timesheet-box">
                         <div class="daily-timesheet-toolbar">
                             <div>
-                                <strong style="color: #0369a1; font-size: 13px;">Intern Timesheet - Daily Job Description</strong>
-                                <div style="font-size: 11.5px; color: #475569;" id="dailyTimesheetSubtitle">Auto-calculates your Daily Entitled Salary Payment</div>
+                                <strong style="color: var(--text-link); font-size: 13.5px;">Daily Attendance Log</strong>
+                                <div style="font-size: 11.5px; color: #475569;" id="dailyTimesheetSubtitle">Weekends &amp; Public Holidays are auto-detected; entitled days lock to verified attendance</div>
                             </div>
                             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                                <button type="button" class="btn btn-outline btn-sm" id="btnDailyDownloadTs">Download CSV</button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btnDailyDownloadTs">Export Attendance CSV</button>
+                            </div>
+                        </div>
+
+                        <div class="attendance-punch-bar" id="attendancePunchBar" style="display: none;">
+                            <div class="attendance-punch-info">
+                                <span class="attendance-punch-title" id="attendancePunchDate">Today: -</span>
+                                <span class="attendance-punch-clock" id="attendanceLiveClock">--:--:--</span>
+                                <span class="attendance-punch-status" id="attendanceTodayState">Not clocked in</span>
+                            </div>
+                            <div class="attendance-punch-actions">
+                                <button type="button" class="btn btn-primary btn-sm" id="btnClockIn">Clock In</button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnClockOut">Clock Out</button>
                             </div>
                         </div>
 
                         <div style="margin-bottom: 8px; font-size: 12px;">
-                            <span id="dailyTsSummaryText">Calculated Entitled Days: <strong>0</strong></span>
+                            <span id="dailyTsSummaryText">Verified Entitled Days: <strong>0</strong></span>
                         </div>
 
                         <div class="daily-timesheet-scroll">
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th style="width: 92px;">Date</th>
-                                        <th style="width: 52px;">Day</th>
-                                        <th style="width: 155px;">Status</th>
-                                        <th>Daily Job Description</th>
+                                        <th style="width: 88px;">Date</th>
+                                        <th style="width: 46px;">Day</th>
+                                        <th style="width: 150px;">Status</th>
+                                        <th style="width: 195px;">Check-In / Out &amp; Proof</th>
+                                        <th>Daily Work Log / Leave Reason</th>
                                     </tr>
                                 </thead>
                                 <tbody id="dailyTimesheetBody"></tbody>
@@ -356,9 +369,14 @@
                     </table>
                 </div>
                 <div class="notes-block">
+                    <div class="notes-block-title">Remarks &amp; Vehicle Mileage Rates:</div>
                     <div class="note-item">
                         <span class="info-badge">i</span>
-                        <span>Please note that Supporting Document must be submitted if you claimed Taxi/ Bus, Parking or Toll.</span>
+                        <span><strong>Car:</strong> RM 0.80 per km &nbsp;|&nbsp; <strong>Motorcycle:</strong> RM 0.50 per km &nbsp;|&nbsp; <strong>Public Transport:</strong> Actual fare per official receipt (Toll claims apply to Car only).</span>
+                    </div>
+                    <div class="note-item">
+                        <span class="info-badge">i</span>
+                        <span>Please note that Supporting Document must be submitted if you claimed Public Transport (Taxi/Bus/Rail), Parking, or Toll.</span>
                     </div>
                 </div>
                 <div class="center-actions">

@@ -4,6 +4,8 @@
 (function () {
     const {
         escapeHtml,
+        toSentenceCase,
+        formatVehicleTypeLabel,
         formatCurrency,
         formatDateMY,
         getMonthName,
@@ -17,6 +19,41 @@
         }
         if (name) {
             return `<span title="${escapeHtml(name)}">&#128196;</span>`;
+        }
+        return "-";
+    }
+
+    function gpsLink(gps, prefix) {
+        if (!gps || !gps.available || !gps.lat || !gps.lng) return "";
+        const url = `https://www.google.com/maps?q=${encodeURIComponent(`${gps.lat},${gps.lng}`)}`;
+        return ` <a href="${url}" target="_blank" rel="noopener">[${prefix} GPS]</a>`;
+    }
+
+    function renderAttendanceProofCell(e) {
+        if (e.punchMode === "manager_verified") {
+            return `Verified by Manager${e.verifiedBy ? ` (${escapeHtml(e.verifiedBy)})` : ""}${e.mcDocUrl ? ` <a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">[Proof]</a>` : ""}`;
+        }
+        if (e.status === "Missed Punch") {
+            return `Pending manager verification${e.mcDocUrl ? ` <a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">[Proof]</a>` : ""}`;
+        }
+        if (e.status === "Rejected Missed Punch") {
+            return "Rejected by Manager (Unpaid)";
+        }
+        if (e.status === "Medical Leave") {
+            if (e.mcDocUrl) {
+                return `<a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">MC: ${escapeHtml(e.mcDocName || "View MC")}</a>`;
+            }
+            return escapeHtml(e.mcDocName ? `MC: ${e.mcDocName}` : "-");
+        }
+        if (e.checkIn || e.checkOut) {
+            const hrs = e.checkInIso && e.checkOutIso
+                ? ((new Date(e.checkOutIso) - new Date(e.checkInIso)) / 3600000)
+                : null;
+            const hrsTxt = hrs !== null && !isNaN(hrs) ? ` (${hrs.toFixed(2)}h)` : "";
+            return `Live: ${escapeHtml(e.checkIn || "--:--")} – ${escapeHtml(e.checkOut || "--:--")}${hrsTxt}${gpsLink(e.gpsIn, "In")}${gpsLink(e.gpsOut, "Out")}`;
+        }
+        if (e.punchMode === "calendar") {
+            return "Auto Calendar";
         }
         return "-";
     }
@@ -56,7 +93,7 @@
                                 <td>${i + 1}.</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
                                 <td>${escapeHtml(r.reimbursement_type)}</td>
-                                <td>${escapeHtml(r.description)}</td>
+                                <td>${escapeHtml(toSentenceCase(r.description))}</td>
                                 <td>${escapeHtml(r.cust_company_name || "")}</td>
                                 <td>${escapeHtml(r.supplier_gst_id || "")}</td>
                                 <td class="text-center">${renderDocIconOrLink(r.supp_doc_url, r.supp_doc_name)}</td>
@@ -110,7 +147,7 @@
                             <tr>
                                 <td>${i + 1}</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
-                                <td>${escapeHtml(r.description)}</td>
+                                <td>${escapeHtml(toSentenceCase(r.description))}</td>
                                 <td>${escapeHtml(r.request_by || "-")}</td>
                                 <td>${escapeHtml(r.time_from)}</td>
                                 <td>${escapeHtml(r.time_to)}</td>
@@ -168,7 +205,7 @@
                             <tr>
                                 <td>${i + 1}</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
-                                <td>${escapeHtml(r.description)}</td>
+                                <td>${escapeHtml(toSentenceCase(r.description))}</td>
                                 <td>${escapeHtml(r.request_by || "-")}</td>
                                 <td>${escapeHtml(r.time_from)}</td>
                                 <td>${escapeHtml(r.time_to)}</td>
@@ -225,10 +262,10 @@
                             <tr>
                                 <td>${i + 1}</td>
                                 <td>${formatDateMY(r.claim_date)}</td>
-                                <td>${escapeHtml(r.vehicle_type)}</td>
+                                <td>${escapeHtml(formatVehicleTypeLabel(r.vehicle_type))}</td>
                                 <td>${escapeHtml(r.route_from)}</td>
                                 <td>${escapeHtml(r.route_to)}</td>
-                                <td>${escapeHtml(r.purpose)}</td>
+                                <td>${escapeHtml(toSentenceCase(r.purpose))}</td>
                                 <td class="text-right">${Number(r.mileage_km).toFixed(1)}</td>
                                 <td class="text-right">${formatCurrency(r.parking_amount)}</td>
                                 <td class="text-right">${formatCurrency(r.toll_amount)}</td>
@@ -256,7 +293,7 @@
         const hasAny = entries.some((e) => e && (e.status || e.description));
 
         if (!hasAny) {
-            container.innerHTML = `<div class="empty-row">- no timesheet details -</div>`;
+            container.innerHTML = `<div class="empty-row">- no attendance details -</div>`;
             return;
         }
 
@@ -272,26 +309,31 @@
 
         container.innerHTML = `
             <div style="margin-bottom: 8px; font-size: 12px; color: #374151;">
-                <strong>Summary:</strong> Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledCount}</strong> | Leave: <strong>${leaveCount}</strong>
+                <strong>Summary:</strong> Verified Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledCount}</strong> | Day / Medical Leave: <strong>${leaveCount}</strong>
             </div>
             <div class="table-scroll">
                 <table class="data-table detail-table">
                     <thead>
                         <tr>
-                            <th style="width: 100px;">Date</th>
-                            <th style="width: 65px;">Day</th>
-                            <th style="width: 170px;">Status</th>
-                            <th>Daily Job Description</th>
+                            <th style="width: 95px;">Date</th>
+                            <th style="width: 55px;">Day</th>
+                            <th style="width: 155px;">Status</th>
+                            <th style="width: 190px;">Check-In / Out &amp; Proof</th>
+                            <th>Daily Work Log / Leave Reason</th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${entries.map((e) => `
-                            <tr>
-                                <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
-                                <td>${escapeHtml(e.dayName || "-")}</td>
-                                <td>${escapeHtml(e.status || "-")}</td>
-                                <td>${escapeHtml(e.description || "-")}</td>
-                            </tr>`).join("")}
+                        ${entries.map((e) => {
+                            const statusLabel = e.status === "Take Leave" ? "Day Leave" : (e.status || "-");
+                            return `
+                                <tr>
+                                    <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
+                                    <td>${escapeHtml(e.dayName || "-")}</td>
+                                    <td>${escapeHtml(statusLabel)}</td>
+                                    <td>${renderAttendanceProofCell(e)}</td>
+                                    <td>${escapeHtml(toSentenceCase(e.description) || "-")}</td>
+                                </tr>`;
+                        }).join("")}
                     </tbody>
                 </table>
             </div>`;
@@ -327,7 +369,6 @@
             return;
         }
 
-        // Security check: intern can only view own claims; approvers/admins can view all
         if (currentUser.role === "intern" && claim.intern_id !== currentUser.id) {
             showToast("Unauthorized access to claim record.", "error");
             window.location.href = "profile.html";
@@ -355,7 +396,6 @@
         stEl.textContent = claim.status;
         stEl.className = getStatusClass(claim.status);
 
-        // Signature print block
         document.getElementById("sigInternName").textContent = `${intern.full_name} (${intern.staff_id})`;
         document.getElementById("sigBankInfo").textContent = `${intern.bank_name || "-"} / ${intern.bank_account_number || "-"}`;
         document.getElementById("sigSubDate").textContent = formatDateMY(claim.submission_date || claim.date_applied);

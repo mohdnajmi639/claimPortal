@@ -485,6 +485,7 @@ body.login-page {
 input[type="text"],
 input[type="number"],
 input[type="date"],
+input[type="time"],
 select,
 textarea {
     font-family: inherit;
@@ -908,7 +909,7 @@ input[type="file"]::file-selector-button:hover {
 
 .daily-layout {
     display: grid;
-    grid-template-columns: minmax(320px, 450px) 1fr;
+    grid-template-columns: minmax(300px, 380px) 1fr;
     gap: 18px;
     align-items: start;
 }
@@ -936,11 +937,95 @@ input[type="file"]::file-selector-button:hover {
 }
 
 .daily-timesheet-scroll {
-    max-height: 410px;
+    max-height: 440px;
     overflow-y: auto;
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
     background: #ffffff;
+}
+
+.attendance-punch-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 13px;
+    margin-bottom: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+}
+
+.attendance-punch-info {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12.5px;
+}
+
+.attendance-punch-title {
+    font-weight: 700;
+    color: var(--text-dark);
+}
+
+.attendance-punch-clock {
+    font-weight: 700;
+    color: var(--text-link);
+    font-variant-numeric: tabular-nums;
+}
+
+.attendance-punch-status {
+    color: var(--text-body);
+    font-size: 12px;
+}
+
+.attendance-punch-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.attendance-time-pair {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.attendance-time-pair input[type="time"] {
+    padding: 3px 5px;
+    font-size: 11.5px;
+    width: 84px;
+}
+
+.attendance-row-locked {
+    background: #fafbfd;
+}
+
+.attendance-audit-live {
+    font-size: 11px;
+    font-weight: 600;
+    color: #15803d;
+}
+
+.attendance-audit-backfill {
+    font-size: 11px;
+    font-weight: 600;
+    color: #b45309;
+}
+
+.attendance-audit-muted {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.ot-rate-hint {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--text-body);
+    font-weight: 600;
 }
 
 .daily-timesheet-scroll thead th {

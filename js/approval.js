@@ -7,6 +7,7 @@
 (function () {
     const {
         escapeHtml,
+        toSentenceCase,
         formatCurrency,
         formatDateMY,
         getMonthName,
@@ -17,6 +18,110 @@
 
     let sb = null;
     let currentUser = null;
+
+    function gpsLink(gps, prefix) {
+        if (!gps || !gps.available || !gps.lat || !gps.lng) return "";
+        const url = `https://www.google.com/maps?q=${encodeURIComponent(`${gps.lat},${gps.lng}`)}`;
+        return ` <a href="${url}" target="_blank" rel="noopener">[${prefix} GPS]</a>`;
+    }
+
+    function renderAttendanceProofSummary(e) {
+        if (e.punchMode === "manager_verified") {
+            const proof = e.mcDocUrl ? ` <a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">[Proof]</a>` : "";
+            return `<span class="attendance-audit-live">Verified by Manager${e.verifiedBy ? ` (${escapeHtml(e.verifiedBy)})` : ""}</span>${proof}`;
+        }
+        if (e.status === "Missed Punch") {
+            const proof = e.mcDocUrl
+                ? `<a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">Proof: ${escapeHtml(e.mcDocName || "View")}</a>`
+                : "No proof attached";
+            return `<span class="attendance-audit-backfill">No live punch</span> ${proof}`;
+        }
+        if (e.status === "Rejected Missed Punch") {
+            return `<span style="color:#b91c1c;font-weight:600;">Rejected (Unpaid)</span>`;
+        }
+        if (e.status === "Medical Leave") {
+            if (e.mcDocUrl) {
+                return `<a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">MC: ${escapeHtml(e.mcDocName || "View MC")}</a>`;
+            }
+            return escapeHtml(e.mcDocName ? `MC: ${e.mcDocName}` : "No MC attached");
+        }
+        if (e.checkIn || e.checkOut) {
+            const hrs = e.checkInIso && e.checkOutIso
+                ? ((new Date(e.checkOutIso) - new Date(e.checkInIso)) / 3600000)
+                : null;
+            const hrsTxt = hrs !== null && !isNaN(hrs) ? ` (${hrs.toFixed(2)}h)` : "";
+            return `<span class="attendance-audit-live">Live: ${escapeHtml(e.checkIn || "--:--")} – ${escapeHtml(e.checkOut || "--:--")}${hrsTxt}</span>${gpsLink(e.gpsIn, "In")}${gpsLink(e.gpsOut, "Out")}`;
+        }
+        if (e.punchMode === "calendar") {
+            return `<span class="attendance-audit-muted">Auto Calendar</span>`;
+        }
+        return "-";
+    }
+
+    function recomputeDailyFromEntries(entries, basicAllowance, totalMonthDays) {
+        const calSet = new Set(["Off Day (Saturday)", "Rest Day (Sunday)", "Public Holiday"]);
+        let verified = 0;
+        let calendar = 0;
+        entries.forEach((e) => {
+            if (!e || !e.status) return;
+            if (calSet.has(e.status)) {
+                calendar += 1;
+            } else if (e.status === "Work Day") {
+                if (e.punchMode === "manager_verified") {
+                    verified += 1;
+                } else if (e.punchMode === "live" && e.checkInIso && e.checkOutIso && e.description) {
+                    const hrs = (new Date(e.checkOutIso) - new Date(e.checkInIso)) / 3600000;
+                    if (hrs >= 4) verified += 1;
+                }
+            }
+        });
+        const days = verified > 0 ? Math.min(verified + calendar, totalMonthDays) : 0;
+        const amount = days === totalMonthDays
+            ? Math.round(Number(basicAllowance) * 100) / 100
+            : Math.round((Number(basicAllowance) * days / totalMonthDays) * 100) / 100;
+        return { days, amount };
+    }
+
+    async function decideMissedPunch(claimId, label, isoDate, approve) {
+        const { data, error } = await sb
+            .from("claim_daily")
+            .select("id, basic_allowance, total_month_days, timesheet_entries")
+            .eq("claim_id", claimId)
+            .order("created_at");
+        if (error || !data || !data[0]) {
+            showToast(error ? error.message : "Daily claim not found.", "error");
+            return;
+        }
+        const row = data[0];
+        const entries = Array.isArray(row.timesheet_entries) ? row.timesheet_entries.map((e) => ({ ...e })) : [];
+        const target = entries.find((e) => e && e.isoDate === isoDate && e.status === "Missed Punch");
+        if (!target) {
+            showToast("Missed Punch entry no longer pending.", "warning");
+            await openTimesheetModal(claimId, label);
+            return;
+        }
+        if (approve) {
+            target.status = "Work Day";
+            target.punchMode = "manager_verified";
+            target.verifiedBy = currentUser.full_name;
+        } else {
+            target.status = "Rejected Missed Punch";
+            target.punchMode = "manager_rejected";
+            target.verifiedBy = currentUser.full_name;
+        }
+        const { days, amount } = recomputeDailyFromEntries(entries, row.basic_allowance, row.total_month_days);
+        const { error: upErr } = await sb
+            .from("claim_daily")
+            .update({ timesheet_entries: entries, entitled_days: days, amount })
+            .eq("id", row.id);
+        if (upErr) {
+            showToast(upErr.message, "error");
+            return;
+        }
+        showToast(`Missed punch on ${formatDateMY(isoDate)} ${approve ? "verified" : "rejected"}.`, "success");
+        await openTimesheetModal(claimId, label);
+        await loadApprovalClaims();
+    }
 
     async function loadApprovalClaims() {
         const year = Number(document.getElementById("apYear").value);
@@ -38,12 +143,12 @@
 
         const { data, error } = await query;
         if (error) {
-            tbody.innerHTML = `<tr><td colspan="9" class="empty-row">Error: ${escapeHtml(error.message)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="empty-row">Error: ${escapeHtml(error.message)}</td></tr>`;
             return;
         }
 
         if (!data || data.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="9" class="empty-row">- No matching claims found -</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" class="empty-row">- No matching claims found -</td></tr>`;
             return;
         }
 
@@ -56,14 +161,21 @@
                     ? `${escapeHtml(c.interns.full_name)} (${escapeHtml(c.interns.staff_id)})`
                     : "-";
 
-                const mgrInfo = c.approved_by ? `Mgr: ${escapeHtml(c.approved_by)}` : `Mgr: ${escapeHtml(c.interns?.approval_manager || "-")}`;
-                const finInfo = c.finance_approved_by ? `<br>Fin: ${escapeHtml(c.finance_approved_by)}` : "";
+                const managerCell = c.approved_by
+                    ? `<div><strong>${escapeHtml(c.approved_by)}</strong></div><div style="font-size: 11px; color: #1b3a63;">Verified${c.approved_at ? " &bull; " + formatDateMY(c.approved_at) : ""}</div>`
+                    : `<div>${escapeHtml(c.interns?.approval_manager || "-")}</div><div style="font-size: 11px; color: #64748b;">${c.status === "Rejected" ? "Rejected at Manager stage" : "Pending verification"}</div>`;
+
+                const financeCell = c.finance_approved_by
+                    ? `<div><strong>${escapeHtml(c.finance_approved_by)}</strong></div><div style="font-size: 11px; color: #15803d;">Approved${c.finance_approved_at ? " &bull; " + formatDateMY(c.finance_approved_at) : ""}</div>`
+                    : c.status === "Rejected" && c.approved_by
+                    ? `<div style="font-size: 11.5px; color: #b91c1c;">Rejected at Finance stage</div>`
+                    : `<div style="font-size: 11.5px; color: #64748b;">${c.status === "Verified/Viewed" ? "Pending approval" : "-"}</div>`;
 
                 let actionButtons = `<a href="profile-details.html?id=${encodeURIComponent(c.id)}" class="btn btn-outline btn-xs">View</a>`;
-                actionButtons += ` <button type="button" class="btn btn-outline btn-xs" data-ts-claim-id="${c.id}" data-ts-label="${escapeHtml(c.claim_number)} - ${escapeHtml(c.interns?.full_name || "")} (${getMonthName(c.claim_month)} ${c.claim_year})">Timesheet</button>`;
+                actionButtons += ` <button type="button" class="btn btn-outline btn-xs" data-ts-claim-id="${c.id}" data-ts-label="${escapeHtml(c.claim_number)} - ${escapeHtml(c.interns?.full_name || "")} (${getMonthName(c.claim_month)} ${c.claim_year})">Attendance</button>`;
 
                 if (isManager && c.status === "Pending for Approval") {
-                    actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#0284c7;" data-mgr-approve-id="${c.id}">Approve</button>`;
+                    actionButtons += ` <button type="button" class="btn btn-primary btn-xs" data-mgr-approve-id="${c.id}">Approve</button>`;
                     actionButtons += ` <button type="button" class="btn btn-danger btn-xs" data-reject-id="${c.id}">Reject</button>`;
                 } else if (isManager && c.status === "Verified/Viewed") {
                     actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-mgr-retract-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Approval</button>`;
@@ -73,19 +185,19 @@
 
                 if (isFinance) {
                     if (c.status === "Verified/Viewed") {
-                        actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#16a34a;" data-fin-approve-id="${c.id}">Approve</button>`;
+                        actionButtons += ` <button type="button" class="btn btn-primary btn-xs" style="background:#15803d;border-color:#14532d;" data-fin-approve-id="${c.id}">Approve</button>`;
                         actionButtons += ` <button type="button" class="btn btn-danger btn-xs" data-reject-id="${c.id}">Reject</button>`;
                     } else if (c.status === "Approved") {
                         actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-fin-retract-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Approval</button>`;
                     } else if (c.status === "Rejected" && c.approved_by) {
                         actionButtons += ` <button type="button" class="btn btn-secondary btn-xs" data-fin-retract-reject-id="${c.id}" data-claim-no="${escapeHtml(c.claim_number)}">Retract Rejection</button>`;
                     } else if (c.status === "Pending for Approval") {
-                        actionButtons += ` <span style="font-size:11px;color:#6b7280;margin-left:4px;">Awaiting Manager</span>`;
+                        actionButtons += ` <span style="font-size:11px;color:#64748b;margin-left:4px;">Awaiting Manager</span>`;
                     }
                 }
 
                 const rejectReasonHtml = c.status === "Rejected" && c.rejection_reason
-                    ? `<div style="font-size: 11px; color: #6b7280; max-width: 180px; white-space: normal;">Reason: ${escapeHtml(c.rejection_reason)}</div>`
+                    ? `<div style="font-size: 11px; color: #64748b; max-width: 180px; white-space: normal;">Reason: ${escapeHtml(toSentenceCase(c.rejection_reason))}</div>`
                     : "";
 
                 return `
@@ -96,7 +208,8 @@
                         <td>${getMonthName(c.claim_month)} ${c.claim_year}</td>
                         <td>${formatDateMY(c.submission_date || c.date_applied)}</td>
                         <td class="text-right">${formatCurrency(c.total_amount)}</td>
-                        <td style="font-size: 11px;">${mgrInfo}${finInfo}</td>
+                        <td>${managerCell}</td>
+                        <td>${financeCell}</td>
                         <td><span class="${getStatusClass(c.status)}">${escapeHtml(c.status)}</span>${rejectReasonHtml}</td>
                         <td style="white-space: nowrap;">${actionButtons}</td>
                     </tr>`;
@@ -128,7 +241,7 @@
             btn.addEventListener("click", () => {
                 const reason = prompt("Enter reason for rejecting this claim:");
                 if (reason === null) return;
-                updateClaimStatus(btn.dataset.rejectId, "Rejected", reason.trim() || "Rejected by staff");
+                updateClaimStatus(btn.dataset.rejectId, "Rejected", toSentenceCase(reason.trim() || "Rejected by staff"));
             });
         });
     }
@@ -139,8 +252,8 @@
         const sumEl = document.getElementById("apTimesheetSummary");
         const bodyEl = document.getElementById("apTimesheetModalBody");
 
-        titleEl.textContent = `Intern Timesheet (${label})`;
-        sumEl.textContent = "Loading timesheet...";
+        titleEl.textContent = `Daily Attendance Log (${label})`;
+        sumEl.textContent = "Loading attendance records...";
         bodyEl.innerHTML = "";
         modal.classList.add("open");
 
@@ -150,8 +263,11 @@
             .eq("claim_id", claimId)
             .order("created_at");
 
+        const { data: claimRow } = await sb.from("claims").select("status").eq("id", claimId).single();
+        const canVerify = window.AppAuth.isManagerRole(currentUser) && claimRow && claimRow.status === "Pending for Approval";
+
         if (error) {
-            sumEl.textContent = `Error loading timesheet: ${error.message}`;
+            sumEl.textContent = `Error loading attendance: ${error.message}`;
             return;
         }
 
@@ -162,8 +278,8 @@
         if (!dailyRow || !hasAny) {
             sumEl.textContent = dailyRow
                 ? `Daily Claim Entitled Days: ${dailyRow.entitled_days} / ${dailyRow.total_month_days} (RM ${formatCurrency(dailyRow.amount)})`
-                : "No Daily Claim / Timesheet submitted for this claim.";
-            bodyEl.innerHTML = `<tr><td colspan="4" class="empty-row">- No timesheet entries recorded -</td></tr>`;
+                : "No Daily Claim / Attendance Log submitted for this claim.";
+            bodyEl.innerHTML = `<tr><td colspan="5" class="empty-row">- No attendance entries recorded -</td></tr>`;
             return;
         }
 
@@ -178,19 +294,29 @@
 
         sumEl.innerHTML = `
             <strong>Claimed Days:</strong> ${dailyRow.entitled_days} / ${dailyRow.total_month_days} (RM ${formatCurrency(dailyRow.amount)})
-            &nbsp;|&nbsp; <strong>Timesheet Entitled:</strong> ${entitledCount}
-            &nbsp;|&nbsp; <strong>Leave:</strong> ${leaveCount}
+            &nbsp;|&nbsp; <strong>Recorded Entitled:</strong> ${entitledCount}
+            &nbsp;|&nbsp; <strong>Day / Medical Leave:</strong> ${leaveCount}
         `;
 
         bodyEl.innerHTML = entries
-            .map((e) => `
-                <tr>
-                    <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
-                    <td>${escapeHtml(e.dayName || "-")}</td>
-                    <td>${escapeHtml(e.status || "-")}</td>
-                    <td>${escapeHtml(e.description || "-")}</td>
-                </tr>`)
+            .map((e) => {
+                const statusLabel = e.status === "Take Leave" ? "Day Leave" : (e.status || "-");
+                const actions = canVerify && e.status === "Missed Punch"
+                    ? `<div style="margin-top:4px;"><button type="button" class="btn btn-primary btn-xs" data-mp-approve="${escapeHtml(e.isoDate)}">Verify</button> <button type="button" class="btn btn-danger btn-xs" data-mp-reject="${escapeHtml(e.isoDate)}">Reject</button></div>`
+                    : "";
+                return `
+                    <tr>
+                        <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
+                        <td>${escapeHtml(e.dayName || "-")}</td>
+                        <td>${escapeHtml(statusLabel)}</td>
+                        <td>${renderAttendanceProofSummary(e)}${actions}</td>
+                        <td>${escapeHtml(toSentenceCase(e.description) || "-")}</td>
+                    </tr>`;
+            })
             .join("");
+
+        bodyEl.querySelectorAll("[data-mp-approve]").forEach((b) => b.addEventListener("click", () => decideMissedPunch(claimId, label, b.dataset.mpApprove, true)));
+        bodyEl.querySelectorAll("[data-mp-reject]").forEach((b) => b.addEventListener("click", () => decideMissedPunch(claimId, label, b.dataset.mpReject, false)));
     }
 
     async function retractManagerApproval(claimId, claimNo) {

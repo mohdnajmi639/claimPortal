@@ -69,13 +69,14 @@
                             <th>Month</th>
                             <th>Submission Date</th>
                             <th class="text-right">Amount (RM)</th>
-                            <th>Manager / Finance</th>
+                            <th>Approval Manager</th>
+                            <th>Finance Staff</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody id="apClaimsBody">
-                        <tr><td colspan="9" class="empty-row">Loading...</td></tr>
+                        <tr><td colspan="10" class="empty-row">Loading...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -86,11 +87,11 @@
         </div>
     </div>
 
-    <!-- Intern Timesheet Review Modal (for Manager & Finance) -->
+    <!-- Intern Attendance Log Review Modal (for Manager & Finance) -->
     <div class="modal-backdrop" id="approvalTimesheetModal">
         <div class="modal-dialog modal-lg">
             <div class="modal-header">
-                <h3 id="apTimesheetModalTitle">Intern Timesheet - Daily Job Description</h3>
+                <h3 id="apTimesheetModalTitle">Daily Attendance Log</h3>
                 <button type="button" class="modal-close-btn" data-close-modal="approvalTimesheetModal">&times;</button>
             </div>
             <div class="modal-body">
@@ -99,10 +100,11 @@
                     <table class="data-table detail-table">
                         <thead>
                             <tr>
-                                <th style="width: 100px;">Date</th>
-                                <th style="width: 65px;">Day</th>
-                                <th style="width: 170px;">Status</th>
-                                <th>Daily Job Description</th>
+                                <th style="width: 95px;">Date</th>
+                                <th style="width: 55px;">Day</th>
+                                <th style="width: 155px;">Status</th>
+                                <th style="width: 190px;">Check-In / Out &amp; Proof</th>
+                                <th>Daily Work Log / Leave Reason</th>
                             </tr>
                         </thead>
                         <tbody id="apTimesheetModalBody"></tbody>

@@ -1,10 +1,13 @@
 /**
  * Apply Claims Multi-Tab Workspace Logic
- * Supports Reimbursement, Daily, Overtime, and Mileage claims + Summary / Send for Approval & Print
+ * Supports Reimbursement, Daily Attendance & Allowance, Overtime, and Mileage claims + Summary / Send for Approval & Print
  */
 (function () {
     const {
         escapeHtml,
+        toSentenceCase,
+        formatVehicleTypeLabel,
+        getMalaysianDayInfo,
         formatCurrency,
         round2,
         formatDateMY,
@@ -12,6 +15,7 @@
         getMonthName,
         getDaysInMonth,
         isClaimOverdue,
+        toMinutes24,
         format12Hour,
         parse12HourString,
         calculateOvertime,
@@ -39,19 +43,45 @@
     ];
 
     const DAY_TYPES = ["Normal Day", "Off Day", "Rest Day", "Public Holiday"];
+
+    // DB enum values kept for PostgreSQL CHECK constraint compatibility; display labels omit rates
     const VEHICLE_TYPES = [
-        { label: "Car RM0.80", rate: 0.8 },
-        { label: "Motorcycle RM0.50", rate: 0.5 },
-        { label: "Public Transport", rate: 0 }
+        { value: "Car RM0.80", label: "Car", rate: 0.8 },
+        { value: "Motorcycle RM0.50", label: "Motorcycle", rate: 0.5 },
+        { value: "Public Transport", label: "Public Transport", rate: 0 }
     ];
+
+    // Today's selectable statuses (Live Clock-In/Out controls Work Day)
+    const TODAY_ATTENDANCE_OPTIONS = [
+        { value: "Work Day", label: "Work Day (Live Clock-In/Out)" },
+        { value: "Day Leave", label: "Day Leave" },
+        { value: "Medical Leave", label: "Medical Leave" }
+    ];
+
+    // Past unpunched weekdays CANNOT self-select "Work Day" — must request Manager Verification with proof
+    const PAST_UNPUNCHED_OPTIONS = [
+        { value: "Missed Punch", label: "Missed Punch (Manager Verify)" },
+        { value: "Day Leave", label: "Day Leave" },
+        { value: "Medical Leave", label: "Medical Leave" }
+    ];
+
+    const ENTITLED_STATUS_SET = new Set([
+        "Work Day",
+        "Off Day (Saturday)",
+        "Rest Day (Sunday)",
+        "Public Holiday"
+    ]);
 
     let sb = null;
     let currentUser = null;
     let currentClaim = null;
+    let liveClockTimer = null;
 
     let state = {
+        managers: [],
         reimbursements: [],
         daily: [],
+        attendanceRows: [],
         overtime: [],
         mileage: [],
         editingId: {
@@ -61,25 +91,145 @@
         }
     };
 
-    function openModal(id) {
-        const el = document.getElementById(id);
-        if (el) el.classList.add("open");
-    }
-
     function closeModal(id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove("open");
+    }
+
+    function wireSentenceCaseInput(inputEl) {
+        if (!inputEl) return;
+        inputEl.addEventListener("blur", () => {
+            if (inputEl.value) {
+                inputEl.value = toSentenceCase(inputEl.value);
+            }
+        });
+    }
+
+    /**
+     * Ensures descriptions / purposes contain genuine words rather than gibberish like "aaaa" or "123".
+     */
+    function isMeaningfulText(str, minLetters = 3) {
+        const clean = String(str || "").trim();
+        if (clean.length < minLetters) return false;
+        const lettersOnly = clean.replace(/[^a-zA-Z]/g, "").toLowerCase();
+        if (lettersOnly.length < minLetters) return false;
+        // Reject single character repeated (e.g. "aaaaa")
+        if (/^([a-z])\1+$/i.test(lettersOnly)) return false;
+        return true;
+    }
+
+    function isValidLocationText(str) {
+        const clean = String(str || "").trim();
+        if (clean.length < 2) return false;
+        const alnum = clean.replace(/[^a-zA-Z0-9]/g, "");
+        if (alnum.length < 2) return false;
+        if (/^([a-z0-9])\1{2,}$/i.test(alnum)) return false;
+        return true;
+    }
+
+    function normalizeKey(str) {
+        return String(str || "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+    }
+
+    function parseHHMMToMinutes(hhmm) {
+        if (!hhmm || typeof hhmm !== "string") return null;
+        const m = hhmm.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return null;
+        const h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+        return h * 60 + min;
+    }
+
+    function getCurrentHHMM() {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function isOutsideInternshipPeriod(isoDate) {
+        if (!isoDate || !currentUser) return false;
+        const start = currentUser.start_period ? String(currentUser.start_period).slice(0, 10) : null;
+        const end = currentUser.end_period ? String(currentUser.end_period).slice(0, 10) : null;
+        if (start && isoDate < start) return true;
+        if (end && isoDate > end) return true;
+        return false;
+    }
+
+    function getAttendanceStatusForDate(isoDate) {
+        // Check live state.attendanceRows first, fallback to saved state.daily
+        const row = state.attendanceRows.find((r) => r.isoDate === isoDate);
+        if (row && row.status) return row.status;
+        const saved = state.daily[0]?.timesheet_entries;
+        if (Array.isArray(saved)) {
+            const found = saved.find((e) => e && e.isoDate === isoDate);
+            if (found && found.status) {
+                return found.status === "Take Leave" ? "Day Leave" : found.status;
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Common logical date validation for Reimbursement, Overtime, and Mileage items.
+     */
+    function validateClaimItemDate(isoDate, categoryLabel, disallowOnLeaveDay = false) {
+        if (!isoDate) {
+            return `Please select a valid date for ${categoryLabel}.`;
+        }
+        const [y, m] = isoDate.split("-").map(Number);
+        if (y !== Number(currentClaim.claim_year) || m !== Number(currentClaim.claim_month)) {
+            return `${categoryLabel} date (${formatDateMY(isoDate)}) must fall within the claim month (${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year}).`;
+        }
+        const today = getTodayISO();
+        if (isoDate > today) {
+            return `Illogical date: Cannot submit ${categoryLabel} for a future date (${formatDateMY(isoDate)}).`;
+        }
+        if (disallowOnLeaveDay) {
+            const attStatus = getAttendanceStatusForDate(isoDate);
+            if (attStatus === "Day Leave" || attStatus === "Medical Leave") {
+                return `Illogical claim: Cannot claim ${categoryLabel} on ${formatDateMY(isoDate)} because that date is marked as "${attStatus}" in Daily Attendance.`;
+            }
+        }
+        return null;
     }
 
     function defaultDateForClaim() {
         if (!currentClaim) return getTodayISO();
         const yyyy = currentClaim.claim_year;
         const mm = String(currentClaim.claim_month).padStart(2, "0");
-        const now = new Date();
-        if (now.getFullYear() === yyyy && now.getMonth() + 1 === currentClaim.claim_month) {
-            return getTodayISO();
+        const today = getTodayISO();
+        const monthStart = `${yyyy}-${mm}-01`;
+        const maxDay = getDaysInMonth(currentClaim.claim_month, yyyy);
+        const monthEnd = `${yyyy}-${mm}-${String(maxDay).padStart(2, "0")}`;
+        if (today >= monthStart && today <= monthEnd) {
+            return today;
         }
-        return `${yyyy}-${mm}-01`;
+        return monthStart;
+    }
+
+    async function loadRegisteredManagers() {
+        const { data, error } = await sb
+            .from("interns")
+            .select("id, staff_id, full_name, department_name, role")
+            .eq("role", "manager")
+            .order("full_name");
+
+        if (!error && Array.isArray(data)) {
+            const seen = new Set();
+            state.managers = data.filter((m) => {
+                if (m.role !== "manager") return false;
+                if (String(m.department_name || "").trim().toLowerCase() === "finance") return false;
+                const name = (m.full_name || "").trim();
+                if (!name || seen.has(name.toLowerCase())) return false;
+                seen.add(name.toLowerCase());
+                return true;
+            });
+        } else {
+            state.managers = [];
+        }
     }
 
     function renderStep1Profile() {
@@ -181,7 +331,7 @@
                     <td class="text-center">${idx + 1}.</td>
                     <td>${formatDateMY(item.claim_date)}</td>
                     <td>${escapeHtml(item.reimbursement_type)}</td>
-                    <td>${escapeHtml(item.description)}</td>
+                    <td>${escapeHtml(toSentenceCase(item.description))}</td>
                     <td class="reimb-hp-cell">${hpCell}</td>
                     <td class="text-right">${formatCurrency(item.amount)}</td>
                     <td class="text-right">${formatCurrency(item.total_amount)}</td>
@@ -205,7 +355,7 @@
                         ${REIMBURSEMENT_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${selectedType === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
                     </select>
                 </td>
-                <td><input type="text" id="reimbDesc" value="${escapeHtml(editingItem?.description || "")}" placeholder="Description"></td>
+                <td><input type="text" id="reimbDesc" value="${escapeHtml(toSentenceCase(editingItem?.description || ""))}" placeholder="Description"></td>
                 <td class="reimb-hp-cell">
                     <select id="reimbHpOp" style="display: ${isHp ? "block" : "none"};">
                         <option value="">[Select HP Operator]</option>
@@ -230,7 +380,8 @@
         document.getElementById("reimbTotalCell").textContent = formatCurrency(sum);
         document.getElementById("reimbDescLabel").textContent = selectedType || "-";
 
-        // Wire live events
+        wireSentenceCaseInput(document.getElementById("reimbDesc"));
+
         const typeSel = document.getElementById("reimbType");
         const hpSel = document.getElementById("reimbHpOp");
         const hpNa = document.getElementById("reimbHpNa");
@@ -278,21 +429,66 @@
     async function saveReimbursementRow() {
         const claimDate = document.getElementById("reimbDate").value;
         const type = document.getElementById("reimbType").value;
-        const desc = document.getElementById("reimbDesc").value.trim();
+        const rawDesc = document.getElementById("reimbDesc").value;
+        const desc = toSentenceCase(rawDesc || type);
         const hpOp = type === "Handphone charges" ? document.getElementById("reimbHpOp").value : "";
         const amount = round2(document.getElementById("reimbAmount").value);
         const file = document.getElementById("reimbFile").files[0];
+        const editingItem = state.reimbursements.find((r) => r.id === state.editingId.reimbursement);
 
         if (!claimDate || !type || amount <= 0) {
             showToast("Please enter Date, Reimbursement Type, and a valid Amount.", "warning");
             return;
         }
+
+        const dateErr = validateClaimItemDate(claimDate, "Reimbursement", false);
+        if (dateErr) {
+            showToast(dateErr, "warning");
+            return;
+        }
+
+        if (!isMeaningfulText(desc, 3)) {
+            showToast("Please enter a valid, meaningful description.", "warning");
+            return;
+        }
+
+        if (amount > 5000) {
+            showToast("Reimbursement amount exceeds logical single-receipt limit (RM 5,000.00). Please verify the figure.", "warning");
+            return;
+        }
+
         if (type === "Handphone charges" && !hpOp) {
             showToast("Please select an HP Operator for Handphone charges.", "warning");
             return;
         }
 
-        const editingItem = state.reimbursements.find((r) => r.id === state.editingId.reimbursement);
+        if (!file && !editingItem?.supp_doc_name) {
+            showToast("Official receipt attachment is mandatory for all reimbursement claims.", "warning");
+            return;
+        }
+
+        // Anti-redundancy checks against existing reimbursement rows
+        const others = state.reimbursements.filter((r) => r.id !== editingItem?.id);
+        if (type === "Handphone charges" && others.some((r) => r.reimbursement_type === "Handphone charges")) {
+            showToast("Redundant claim: Handphone charges can only be claimed once per monthly claim.", "warning");
+            return;
+        }
+
+        const dupMedical = others.find(
+            (r) =>
+                r.reimbursement_type === type &&
+                r.claim_date === claimDate &&
+                (Number(r.amount) === amount || normalizeKey(r.description) === normalizeKey(desc))
+        );
+        if (dupMedical) {
+            showToast(`Duplicate reimbursement: An identical ${type} claim on ${formatDateMY(claimDate)} already exists.`, "warning");
+            return;
+        }
+
+        if (file && others.some((r) => r.supp_doc_name && normalizeKey(r.supp_doc_name) === normalizeKey(file.name))) {
+            showToast("Duplicate supporting document: This receipt file is already attached to another reimbursement item.", "warning");
+            return;
+        }
 
         try {
             let docInfo = {
@@ -308,7 +504,7 @@
                 claim_id: currentClaim.id,
                 claim_date: claimDate,
                 reimbursement_type: type,
-                description: desc || type,
+                description: desc,
                 hp_operator: hpOp,
                 amount,
                 gst_amount: 0,
@@ -336,33 +532,91 @@
     }
 
     // =========================================================================
-    // 2. DAILY CLAIMS & EMBEDDED INTERN TIMESHEET
+    // 2. DAILY CLAIMS & LIE-PROOF ATTENDANCE SYSTEM
     // =========================================================================
-    const TIMESHEET_STATUSES = [
-        { value: "Work Day", entitled: true },
-        { value: "Off Day (Saturday)", entitled: true },
-        { value: "Rest Day (Sunday)", entitled: true },
-        { value: "Public Holiday", entitled: true },
-        { value: "Take Leave", entitled: false },
-        { value: "Medical Leave", entitled: false }
-    ];
+    const MIN_VERIFIED_SHIFT_HOURS = 4.0;
 
-    function normalizeTimesheetStatus(rawStatus, dayOfWeek, fallback) {
-        if (!rawStatus) return fallback;
-        if (TIMESHEET_STATUSES.some((s) => s.value === rawStatus)) return rawStatus;
-        if (rawStatus === "Present" || rawStatus === "Half Day") return "Work Day";
-        if (rawStatus === "Off Day (Weekend)" || rawStatus === "Weekend (Paid)" || rawStatus === "Weekend") {
-            return dayOfWeek === 0 ? "Rest Day (Sunday)" : "Off Day (Saturday)";
-        }
-        if (rawStatus.includes("Leave") || rawStatus === "Not Started / Ended") return "Take Leave";
-        return fallback;
+    function captureGpsLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) {
+                resolve({ available: false, label: "No Geolocation API" });
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = Number(pos.coords.latitude).toFixed(5);
+                    const lng = Number(pos.coords.longitude).toFixed(5);
+                    const acc = Math.round(Number(pos.coords.accuracy) || 0);
+                    resolve({
+                        available: true,
+                        lat,
+                        lng,
+                        accuracy: acc,
+                        label: `${lat}, ${lng} (±${acc}m)`
+                    });
+                },
+                (err) => {
+                    if (err && err.code === 1) {
+                        reject(new Error("Location access denied. Please allow browser GPS location permission to verify your live attendance punch."));
+                    } else {
+                        resolve({ available: false, label: "Desktop / GPS signal unavailable" });
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+            );
+        });
     }
 
-    function buildDefaultTimesheetEntries(month, year, savedEntries) {
+    function computeRowWorkedHours(row) {
+        if (row.checkInIso && row.checkOutIso) {
+            const diffMs = new Date(row.checkOutIso).getTime() - new Date(row.checkInIso).getTime();
+            if (!isNaN(diffMs) && diffMs >= 0) {
+                return round2(diffMs / 3600000);
+            }
+        }
+        const inMin = parseHHMMToMinutes(row.checkIn);
+        const outMin = parseHHMMToMinutes(row.checkOut);
+        if (inMin !== null && outMin !== null && outMin >= inMin) {
+            return round2((outMin - inMin) / 60);
+        }
+        return 0;
+    }
+
+    function normalizeSavedWeekdayEntry(saved, isToday) {
+        const rawStatus = saved.status || "";
+        if (rawStatus === "Day Leave" || rawStatus === "Take Leave" || rawStatus.includes("Annual") || rawStatus === "Unpaid Leave") {
+            return { status: "Day Leave", lockedVerified: false };
+        }
+        if (rawStatus === "Medical Leave") {
+            return { status: "Medical Leave", lockedVerified: false };
+        }
+        if (rawStatus === "Missed Punch" || rawStatus === "Rejected Missed Punch") {
+            return { status: rawStatus, lockedVerified: false };
+        }
+        if (rawStatus === "Work Day" || rawStatus === "Present") {
+            // Manager-verified work day is trusted & locked
+            if (saved.punchMode === "manager_verified") {
+                return { status: "Work Day", lockedVerified: true };
+            }
+            // Genuine live punch with timestamps
+            if (saved.punchMode === "live" && (saved.checkIn || saved.checkOut)) {
+                return { status: "Work Day", lockedVerified: !isToday && Boolean(saved.checkIn && saved.checkOut) };
+            }
+            // Legacy/unverified past "Work Day" without live punch or manager verification cannot self-approve
+            if (!isToday) {
+                return { status: "Missed Punch", lockedVerified: false };
+            }
+            return { status: "Work Day", lockedVerified: false };
+        }
+        return { status: "", lockedVerified: false };
+    }
+
+    function buildAttendanceRows(month, year, savedEntries) {
         const m = Number(month);
         const y = Number(year);
-        const days = getDaysInMonth(m, y);
-        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const totalDays = getDaysInMonth(m, y);
+        const todayISO = getTodayISO();
+
         const savedMap = new Map();
         if (Array.isArray(savedEntries)) {
             savedEntries.forEach((e) => {
@@ -370,92 +624,507 @@
             });
         }
 
-        const entries = [];
-        for (let d = 1; d <= days; d++) {
+        const rows = [];
+        for (let d = 1; d <= totalDays; d++) {
             const isoDate = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-            const dt = new Date(y, m - 1, d);
-            const dayName = dayNames[dt.getDay()];
+            const displayDate = `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+            const cal = getMalaysianDayInfo(isoDate);
+            const saved = savedMap.get(isoDate) || {};
+            const isFuture = isoDate > todayISO;
+            const isToday = isoDate === todayISO;
 
-            const saved = savedMap.get(isoDate);
+            if (isFuture) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    locked: true,
+                    lockReason: "future",
+                    status: "Upcoming",
+                    description: cal.isPublicHoliday ? toSentenceCase(`Public holiday - ${cal.holidayName}`) : "",
+                    checkIn: "",
+                    checkOut: "",
+                    checkInIso: "",
+                    checkOutIso: "",
+                    gpsIn: null,
+                    gpsOut: null,
+                    punchMode: "system",
+                    verifiedBy: "",
+                    mcDocName: "",
+                    mcDocPath: "",
+                    mcDocUrl: ""
+                });
+                continue;
+            }
 
-            entries.push({
+            if (cal.isPublicHoliday) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    locked: true,
+                    lockReason: "holiday",
+                    holidayName: cal.holidayName,
+                    status: "Public Holiday",
+                    description: toSentenceCase(cal.holidayName || "Public holiday"),
+                    checkIn: "",
+                    checkOut: "",
+                    checkInIso: "",
+                    checkOutIso: "",
+                    gpsIn: null,
+                    gpsOut: null,
+                    punchMode: "calendar",
+                    verifiedBy: "",
+                    mcDocName: "",
+                    mcDocPath: "",
+                    mcDocUrl: ""
+                });
+                continue;
+            }
+
+            if (cal.isWeekend) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    locked: true,
+                    lockReason: "weekend",
+                    status: cal.attendanceStatus,
+                    description: toSentenceCase(cal.attendanceStatus),
+                    checkIn: "",
+                    checkOut: "",
+                    checkInIso: "",
+                    checkOutIso: "",
+                    gpsIn: null,
+                    gpsOut: null,
+                    punchMode: "calendar",
+                    verifiedBy: "",
+                    mcDocName: "",
+                    mcDocPath: "",
+                    mcDocUrl: ""
+                });
+                continue;
+            }
+
+            const norm = normalizeSavedWeekdayEntry(saved, isToday);
+            rows.push({
                 isoDate,
-                displayDate: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`,
-                dayName,
-                status: normalizeTimesheetStatus(saved?.status, dt.getDay(), ""),
-                description: saved?.description || ""
+                displayDate,
+                dayName: cal.dayName,
+                isToday,
+                locked: norm.lockedVerified,
+                lockReason: norm.lockedVerified ? "verified_workday" : null,
+                status: norm.status,
+                description: saved.description ? toSentenceCase(saved.description) : "",
+                checkIn: saved.punchMode === "live" ? (saved.checkIn || "") : "",
+                checkOut: saved.punchMode === "live" ? (saved.checkOut || "") : "",
+                checkInIso: saved.punchMode === "live" ? (saved.checkInIso || "") : "",
+                checkOutIso: saved.punchMode === "live" ? (saved.checkOutIso || "") : "",
+                gpsIn: saved.gpsIn || null,
+                gpsOut: saved.gpsOut || null,
+                punchMode:
+                    saved.punchMode === "manager_verified"
+                        ? "manager_verified"
+                        : saved.punchMode === "live"
+                        ? "live"
+                        : norm.status === "Missed Punch"
+                        ? "missed_pending"
+                        : "",
+                verifiedBy: saved.verifiedBy || "",
+                mcDocName: saved.mcDocName || "",
+                mcDocPath: saved.mcDocPath || "",
+                mcDocUrl: saved.mcDocUrl || ""
             });
         }
-        return entries;
+
+        return rows;
     }
 
-    function computeTimesheetDays() {
-        const rows = document.querySelectorAll("#dailyTimesheetBody tr");
-        let entitledDays = 0;
-        let leaveCount = 0;
-        let unselectedCount = 0;
+    /**
+     * A Work Day ONLY counts toward salary allowance if:
+     *  (A) Approved explicitly by the Approval Manager (punchMode === "manager_verified"), OR
+     *  (B) Live-punched on the actual day with >= 4.0 elapsed working hours AND a meaningful work log.
+     */
+    function isWorkDayVerified(row) {
+        if (row.status !== "Work Day") return false;
+        if (row.punchMode === "manager_verified") return true;
+        if (row.punchMode !== "live") return false;
+        if (!row.checkIn || !row.checkOut) return false;
+        if (!isMeaningfulText(row.description, 3)) return false;
+        const hrs = computeRowWorkedHours(row);
+        return hrs >= MIN_VERIFIED_SHIFT_HOURS;
+    }
 
-        rows.forEach((tr) => {
-            const status = tr.querySelector(".daily-ts-status").value;
-            if (!status) {
-                unselectedCount += 1;
+    function evaluateAttendanceSummary() {
+        let verifiedWorkDays = 0;
+        let pendingManagerDays = 0;
+        let shortOrOpenLiveDays = 0;
+        let calendarOffDays = 0;
+        let dayLeaveCount = 0;
+        let medicalLeaveCount = 0;
+        let absentUnpunched = 0;
+
+        state.attendanceRows.forEach((row) => {
+            if (row.lockReason === "future") return;
+            if (row.lockReason === "holiday" || row.lockReason === "weekend") {
+                calendarOffDays += 1;
                 return;
             }
-            const cfg = TIMESHEET_STATUSES.find((s) => s.value === status);
-            if (cfg && cfg.entitled) {
-                entitledDays += 1;
-            } else {
-                leaveCount += 1;
+            if (!row.status) {
+                absentUnpunched += 1;
+            } else if (row.status === "Work Day") {
+                if (isWorkDayVerified(row)) {
+                    verifiedWorkDays += 1;
+                } else {
+                    shortOrOpenLiveDays += 1;
+                }
+            } else if (row.status === "Missed Punch") {
+                pendingManagerDays += 1;
+            } else if (row.status === "Rejected Missed Punch") {
+                absentUnpunched += 1;
+            } else if (row.status === "Day Leave") {
+                dayLeaveCount += 1;
+            } else if (row.status === "Medical Leave") {
+                medicalLeaveCount += 1;
             }
         });
 
+        const entitledCalendarDays = verifiedWorkDays > 0 ? calendarOffDays : 0;
+        const entitledDays = verifiedWorkDays + entitledCalendarDays;
         const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
-        document.getElementById("dailyTsSummaryText").innerHTML =
-            `Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledDays}</strong> / ${totalMonthDays} (Leave: ${leaveCount}, Unselected: ${unselectedCount})`;
-        return entitledDays;
+
+        let summaryHtml =
+            `Verified Entitled Days: <strong>${entitledDays}</strong> / ${totalMonthDays} ` +
+            `(Verified Work Days: <strong>${verifiedWorkDays}</strong>, Weekend/PH: <strong>${entitledCalendarDays}</strong>, ` +
+            `Day Leave: <strong>${dayLeaveCount}</strong>, Medical Leave: <strong>${medicalLeaveCount}</strong>`;
+        if (pendingManagerDays > 0) {
+            summaryHtml += `, <span style="color:#b45309;font-weight:600;">Pending Manager Verify: ${pendingManagerDays} (RM 0 until verified)</span>`;
+        }
+        if (shortOrOpenLiveDays > 0) {
+            summaryHtml += `, <span style="color:#b45309;font-weight:600;">Incomplete / &lt;4h Live Shift: ${shortOrOpenLiveDays}</span>`;
+        }
+        if (absentUnpunched > 0) {
+            summaryHtml += `, Unpunched/Absent: ${absentUnpunched}`;
+        }
+        summaryHtml += `)`;
+
+        const summaryEl = document.getElementById("dailyTsSummaryText");
+        if (summaryEl) summaryEl.innerHTML = summaryHtml;
+
+        const entitledInput = document.getElementById("dailyEntitledDays");
+        if (entitledInput) {
+            entitledInput.value = entitledDays;
+        }
+        updateDailyAllowancePreview(entitledDays);
+
+        return {
+            entitledDays,
+            verifiedWorkDays,
+            pendingManagerDays,
+            shortOrOpenLiveDays,
+            dayLeaveCount,
+            medicalLeaveCount,
+            absentUnpunched
+        };
     }
 
-    function collectDailyTimesheetEntries() {
-        const entries = [];
-        document.querySelectorAll("#dailyTimesheetBody tr").forEach((tr) => {
-            entries.push({
-                isoDate: tr.dataset.isoDate,
-                displayDate: tr.children[0].textContent.trim(),
-                dayName: tr.children[1].textContent.trim(),
-                status: tr.querySelector(".daily-ts-status").value,
-                description: tr.querySelector(".daily-ts-desc").value.trim()
-            });
-        });
-        return entries;
+    function updatePunchBarUI() {
+        const bar = document.getElementById("attendancePunchBar");
+        if (!bar || !currentClaim) return;
+
+        const todayISO = getTodayISO();
+        const todayRow = state.attendanceRows.find((r) => r.isoDate === todayISO);
+        if (!todayRow) {
+            bar.style.display = "none";
+            return;
+        }
+
+        bar.style.display = "flex";
+        document.getElementById("attendancePunchDate").textContent = `Today (${todayRow.displayDate}, ${todayRow.dayName})`;
+
+        const stateEl = document.getElementById("attendanceTodayState");
+        const btnIn = document.getElementById("btnClockIn");
+        const btnOut = document.getElementById("btnClockOut");
+
+        if (todayRow.lockReason === "holiday" || todayRow.lockReason === "weekend") {
+            stateEl.textContent = `Auto-detected: ${todayRow.status}${todayRow.holidayName ? ` (${todayRow.holidayName})` : ""}`;
+            btnIn.disabled = true;
+            btnOut.disabled = true;
+            return;
+        }
+
+        if (todayRow.status === "Day Leave" || todayRow.status === "Medical Leave") {
+            stateEl.textContent = `Marked as ${todayRow.status}`;
+            btnIn.disabled = true;
+            btnOut.disabled = true;
+            return;
+        }
+
+        if (!todayRow.checkIn) {
+            stateEl.textContent = "Not clocked in — GPS & real-time timestamp recorded on punch";
+            btnIn.disabled = false;
+            btnOut.disabled = true;
+        } else if (!todayRow.checkOut) {
+            const gpsNote = todayRow.gpsIn?.available ? `GPS ${todayRow.gpsIn.lat}, ${todayRow.gpsIn.lng}` : "Session logged";
+            stateEl.textContent = `Clocked in at ${todayRow.checkIn} (${gpsNote}) — min 4.0 hrs required before Clock Out qualifies`;
+            btnIn.disabled = true;
+            btnOut.disabled = false;
+        } else {
+            const hrs = computeRowWorkedHours(todayRow);
+            stateEl.textContent =
+                hrs >= MIN_VERIFIED_SHIFT_HOURS
+                    ? `Verified Live Shift: ${todayRow.checkIn} – ${todayRow.checkOut} (${hrs.toFixed(2)} hrs)`
+                    : `Recorded ${todayRow.checkIn} – ${todayRow.checkOut} (${hrs.toFixed(2)} hrs < 4.0h min — requires Manager verification)`;
+            btnIn.disabled = true;
+            btnOut.disabled = true;
+        }
     }
 
-    function renderDailyTimesheet(existing) {
-        const entries = buildDefaultTimesheetEntries(
-            currentClaim.claim_month,
-            currentClaim.claim_year,
-            existing?.timesheet_entries
-        );
-        const tbody = document.getElementById("dailyTimesheetBody");
-        document.getElementById("dailyTimesheetSubtitle").textContent =
-            `${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year} — mark attendance & daily tasks to auto-calculate entitled days`;
+    function startLiveClock() {
+        if (liveClockTimer) clearInterval(liveClockTimer);
+        const tick = () => {
+            const el = document.getElementById("attendanceLiveClock");
+            if (!el) return;
+            const now = new Date();
+            el.textContent = now.toLocaleTimeString("en-MY", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        };
+        tick();
+        liveClockTimer = setInterval(tick, 1000);
+    }
 
-        tbody.innerHTML = entries
-            .map((e) => {
-                const placeholder = !e.status || e.status === "Work Day" ? "Enter daily job description..." : escapeHtml(e.status);
+    async function persistLivePunchImmediately() {
+        const { entitledDays } = evaluateAttendanceSummary();
+        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview(entitledDays);
+        const timesheetEntries = serializeAttendanceEntries();
+        const existing = state.daily[0] || null;
+        const midDate = `${currentClaim.claim_year}-${String(currentClaim.claim_month).padStart(2, "0")}-15`;
+
+        const payload = {
+            claim_id: currentClaim.id,
+            claim_date: midDate,
+            description: toSentenceCase(`${days} verified attendance days`),
+            request_by: currentUser.staff_id,
+            time_from: "9:00 am",
+            time_to: "6:00 pm",
+            day_type: "Daily Entitled",
+            basic_allowance: basicSalary,
+            entitled_days: days,
+            total_month_days: totalMonthDays,
+            amount,
+            timesheet_entries: timesheetEntries
+        };
+
+        if (existing) {
+            const { error } = await sb.from("claim_daily").update(payload).eq("id", existing.id);
+            if (error) throw error;
+        } else {
+            const { data, error } = await sb.from("claim_daily").insert(payload).select("*").single();
+            if (error) throw error;
+            if (data) state.daily = [data];
+        }
+    }
+
+    async function handleLiveClockPunch(type) {
+        const todayISO = getTodayISO();
+        const todayRow = state.attendanceRows.find((r) => r.isoDate === todayISO);
+        if (!todayRow || todayRow.lockReason === "holiday" || todayRow.lockReason === "weekend") return;
+
+        const btnIn = document.getElementById("btnClockIn");
+        const btnOut = document.getElementById("btnClockOut");
+        if (btnIn) btnIn.disabled = true;
+        if (btnOut) btnOut.disabled = true;
+
+        try {
+            const gps = await captureGpsLocation();
+            const now = new Date();
+            const nowHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+            const nowIso = now.toISOString();
+
+            if (type === "in") {
+                if (todayRow.checkIn) {
+                    showToast("Today's Check-In is already locked.", "warning");
+                    return;
+                }
+                todayRow.status = "Work Day";
+                todayRow.punchMode = "live";
+                todayRow.checkIn = nowHHMM;
+                todayRow.checkInIso = nowIso;
+                todayRow.gpsIn = gps;
+                await persistLivePunchImmediately();
+                showToast(
+                    `Clock-In locked at ${nowHHMM}${gps.available ? ` (GPS: ${gps.lat}, ${gps.lng})` : ""}. Fill your work log and Clock Out after your shift.`,
+                    "success"
+                );
+            } else if (type === "out") {
+                if (!todayRow.checkIn) {
+                    showToast("Please Clock In first.", "warning");
+                    return;
+                }
+                if (todayRow.checkOut) {
+                    showToast("Today's Check-Out is already locked.", "warning");
+                    return;
+                }
+                todayRow.status = "Work Day";
+                todayRow.punchMode = "live";
+                todayRow.checkOut = nowHHMM;
+                todayRow.checkOutIso = nowIso;
+                todayRow.gpsOut = gps;
+                await persistLivePunchImmediately();
+
+                const hrs = computeRowWorkedHours(todayRow);
+                if (hrs < MIN_VERIFIED_SHIFT_HOURS) {
+                    showToast(
+                        `Clock-Out locked at ${nowHHMM} (${hrs.toFixed(2)} hrs). Because shift is under 4.0 hours, it gives 0 entitled days unless verified by your Approval Manager.`,
+                        "warning"
+                    );
+                } else {
+                    showToast(`Clock-Out locked at ${nowHHMM} (${hrs.toFixed(2)} hrs verified).`, "success");
+                }
+            }
+        } catch (err) {
+            showToast(err.message || "Attendance punch failed.", "error");
+        } finally {
+            renderAttendanceTableRows();
+            updatePunchBarUI();
+            evaluateAttendanceSummary();
+        }
+    }
+
+    function renderGpsSmallLink(gps, prefix) {
+        if (!gps || !gps.available || !gps.lat || !gps.lng) return "";
+        const url = `https://www.google.com/maps?q=${encodeURIComponent(`${gps.lat},${gps.lng}`)}`;
+        return ` <a href="${url}" target="_blank" rel="noopener" style="font-size:10.5px;">[${prefix} GPS]</a>`;
+    }
+
+    function renderProofCellHtml(row, idx) {
+        if (row.lockReason === "holiday") {
+            return `<span class="attendance-audit-muted">Auto: Public Holiday</span>`;
+        }
+        if (row.lockReason === "weekend") {
+            return `<span class="attendance-audit-muted">Auto: Weekend</span>`;
+        }
+        if (row.lockReason === "future") {
+            return `<span class="attendance-audit-muted">Locked (Future date)</span>`;
+        }
+
+        if (row.status === "Work Day" && row.punchMode === "manager_verified") {
+            return `<span class="attendance-audit-live">Verified by Manager${row.verifiedBy ? ` (${escapeHtml(row.verifiedBy)})` : ""}</span>`;
+        }
+
+        if (row.status === "Rejected Missed Punch") {
+            return `<span style="font-size:11px;font-weight:600;color:#b91c1c;">Rejected by Manager (Unpaid)</span>`;
+        }
+
+        if (!row.status) {
+            return `<span class="attendance-audit-muted">No punch (0 days)</span>`;
+        }
+
+        if (row.status === "Day Leave") {
+            return `<span class="attendance-audit-muted">Unpaid Day Leave</span>`;
+        }
+
+        if (row.status === "Medical Leave") {
+            const savedLink = row.mcDocUrl
+                ? `<div class="uploaded-file-tag"><a href="${escapeHtml(row.mcDocUrl)}" target="_blank" rel="noopener">MC: ${escapeHtml(row.mcDocName || "View MC")}</a></div>`
+                : row.mcDocName
+                ? `<div class="uploaded-file-tag">MC: ${escapeHtml(row.mcDocName)}</div>`
+                : `<div class="attendance-audit-backfill">Upload official MC slip *</div>`;
+            return `
+                <div>
+                    <input type="file" class="daily-mc-file" data-row-idx="${idx}" data-doc-kind="medical-leave" accept=".pdf,.png,.jpg,.jpeg" style="font-size:10.5px; max-width:175px;">
+                    ${savedLink}
+                </div>`;
+        }
+
+        if (row.status === "Missed Punch") {
+            const savedProof = row.mcDocUrl
+                ? `<div class="uploaded-file-tag"><a href="${escapeHtml(row.mcDocUrl)}" target="_blank" rel="noopener">Proof: ${escapeHtml(row.mcDocName || "View Proof")}</a></div>`
+                : row.mcDocName
+                ? `<div class="uploaded-file-tag">Proof: ${escapeHtml(row.mcDocName)}</div>`
+                : `<div class="attendance-audit-backfill">Upload attendance proof *</div>`;
+            return `
+                <div>
+                    <input type="file" class="daily-mc-file" data-row-idx="${idx}" data-doc-kind="missed-punch-proof" accept=".pdf,.png,.jpg,.jpeg" style="font-size:10.5px; max-width:175px;">
+                    ${savedProof}
+                    <div class="attendance-audit-muted">0 days until Manager verifies</div>
+                </div>`;
+        }
+
+        // status === "Work Day" (Live punch only — zero manual time inputs!)
+        if (row.checkIn && row.checkOut) {
+            const hrs = computeRowWorkedHours(row);
+            const gpsLinks = `${renderGpsSmallLink(row.gpsIn, "In")}${renderGpsSmallLink(row.gpsOut, "Out")}`;
+            if (hrs < MIN_VERIFIED_SHIFT_HOURS) {
+                const proofTag = row.mcDocUrl
+                    ? `<div class="uploaded-file-tag"><a href="${escapeHtml(row.mcDocUrl)}" target="_blank" rel="noopener">Proof: ${escapeHtml(row.mcDocName || "View")}</a></div>`
+                    : "";
                 return `
-                    <tr data-iso-date="${escapeHtml(e.isoDate)}">
-                        <td>${escapeHtml(e.displayDate)}</td>
-                        <td>${escapeHtml(e.dayName)}</td>
+                    <div class="attendance-audit-backfill">Live: ${escapeHtml(row.checkIn)}–${escapeHtml(row.checkOut)} (${hrs.toFixed(2)}h &lt; 4h)${gpsLinks}</div>
+                    <input type="file" class="daily-mc-file" data-row-idx="${idx}" data-doc-kind="short-shift-proof" accept=".pdf,.png,.jpg,.jpeg" style="font-size:10.5px; max-width:175px; margin-top:3px;">
+                    ${proofTag}`;
+            }
+            return `<span class="attendance-audit-live">Live: ${escapeHtml(row.checkIn)} – ${escapeHtml(row.checkOut)} (${hrs.toFixed(2)}h)</span>${gpsLinks}`;
+        }
+
+        if (row.checkIn) {
+            return `<span class="attendance-audit-live">In: ${escapeHtml(row.checkIn)}${renderGpsSmallLink(row.gpsIn, "In")} (Clock Out above)</span>`;
+        }
+
+        return `<span class="attendance-audit-backfill">Click "Clock In" bar above</span>`;
+    }
+
+    function renderAttendanceTableRows() {
+        const tbody = document.getElementById("dailyTimesheetBody");
+        if (!tbody) return;
+
+        tbody.innerHTML = state.attendanceRows
+            .map((row, idx) => {
+                if (row.locked) {
+                    const canEditDescOnLockedWorkday = row.lockReason === "verified_workday" && row.punchMode === "live";
+                    return `
+                        <tr class="attendance-row-locked" data-iso-date="${escapeHtml(row.isoDate)}" data-row-idx="${idx}">
+                            <td>${escapeHtml(row.displayDate)}</td>
+                            <td>${escapeHtml(row.dayName)}</td>
+                            <td><strong>${escapeHtml(row.status)}</strong></td>
+                            <td>${renderProofCellHtml(row, idx)}</td>
+                            <td>
+                                <input type="text" class="daily-ts-desc" data-row-idx="${idx}" value="${escapeHtml(row.description)}" ${canEditDescOnLockedWorkday ? "" : "readonly disabled"} style="width: 100%;" placeholder="Enter daily work tasks completed...">
+                            </td>
+                        </tr>`;
+                }
+
+                // If today already has a live punch started, don't allow wiping the locked live timestamp via dropdown
+                const optionsList = row.isToday ? TODAY_ATTENDANCE_OPTIONS : PAST_UNPUNCHED_OPTIONS;
+                const selectDisabled = row.isToday && Boolean(row.checkIn);
+
+                const placeholder =
+                    row.status === "Day Leave"
+                        ? "Enter leave reason (required)..."
+                        : row.status === "Medical Leave"
+                        ? "Clinic name & MC ref no. (required)..."
+                        : row.status === "Missed Punch"
+                        ? "Tasks completed & reason punch was missed (required)..."
+                        : "Enter daily work tasks completed (required)...";
+
+                return `
+                    <tr data-iso-date="${escapeHtml(row.isoDate)}" data-row-idx="${idx}">
+                        <td>${escapeHtml(row.displayDate)}</td>
+                        <td>${escapeHtml(row.dayName)}</td>
                         <td>
-                            <select class="daily-ts-status" style="width: 100%;">
-                                <option value="" ${!e.status ? "selected" : ""}>[Select Status]</option>
-                                ${TIMESHEET_STATUSES.map(
-                                    (s) => `<option value="${escapeHtml(s.value)}" ${e.status === s.value ? "selected" : ""}>${escapeHtml(s.value)}</option>`
-                                ).join("")}
+                            <select class="daily-ts-status" data-row-idx="${idx}" style="width: 100%;" ${selectDisabled ? "disabled title='Live Clock-In already recorded for today'" : ""}>
+                                <option value="" ${!row.status ? "selected" : ""}>${row.isToday ? "[Select Status]" : "[Absent / No Punch]"}</option>
+                                ${optionsList
+                                    .map(
+                                        (opt) =>
+                                            `<option value="${escapeHtml(opt.value)}" ${row.status === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`
+                                    )
+                                    .join("")}
+                                ${row.status === "Rejected Missed Punch" ? `<option value="Rejected Missed Punch" selected>Rejected by Manager</option>` : ""}
                             </select>
                         </td>
+                        <td>${renderProofCellHtml(row, idx)}</td>
                         <td>
-                            <input type="text" class="daily-ts-desc" style="width: 100%;" value="${escapeHtml(e.description)}" placeholder="${placeholder}">
+                            <input type="text" class="daily-ts-desc" data-row-idx="${idx}" style="width: 100%;" value="${escapeHtml(row.description)}" placeholder="${placeholder}" ${!row.status || row.status === "Rejected Missed Punch" ? "disabled" : ""}>
                         </td>
                     </tr>`;
             })
@@ -463,42 +1132,164 @@
 
         tbody.querySelectorAll(".daily-ts-status").forEach((sel) => {
             sel.addEventListener("change", () => {
-                const descInput = sel.closest("tr").querySelector(".daily-ts-desc");
-                if (descInput) {
-                    descInput.placeholder = !sel.value || sel.value === "Work Day" ? "Enter daily job description..." : sel.value;
+                const idx = Number(sel.dataset.rowIdx);
+                const row = state.attendanceRows[idx];
+                if (!row) return;
+                const nextStatus = sel.value;
+
+                if (nextStatus === "Day Leave" || nextStatus === "Medical Leave") {
+                    const hasOt = state.overtime.some((o) => o.claim_date === row.isoDate);
+                    const hasMil = state.mileage.some((m) => m.claim_date === row.isoDate);
+                    if (hasOt || hasMil) {
+                        showToast(
+                            `Logical conflict: ${row.displayDate} already has an ${hasOt ? "Overtime" : "Mileage"} claim. Remove that claim first before marking ${nextStatus}.`,
+                            "warning"
+                        );
+                        sel.value = row.status || "";
+                        return;
+                    }
                 }
-                const calcDays = computeTimesheetDays();
-                document.getElementById("dailyEntitledDays").value = calcDays;
-                updateDailyAllowancePreview();
+
+                row.status = nextStatus;
+                if (nextStatus === "Missed Punch") {
+                    row.punchMode = "missed_pending";
+                } else if (nextStatus === "Work Day" && row.isToday) {
+                    row.punchMode = "live";
+                } else {
+                    row.punchMode = "";
+                }
+
+                renderAttendanceTableRows();
+                updatePunchBarUI();
+                evaluateAttendanceSummary();
             });
         });
 
-        const calcDays = computeTimesheetDays();
-        if (!existing && calcDays > 0) {
-            document.getElementById("dailyEntitledDays").value = calcDays;
+        tbody.querySelectorAll(".daily-ts-desc").forEach((inp) => {
+            if (inp.disabled) return;
+            inp.addEventListener("input", () => {
+                const row = state.attendanceRows[Number(inp.dataset.rowIdx)];
+                if (!row) return;
+                row.description = inp.value;
+                evaluateAttendanceSummary();
+            });
+            inp.addEventListener("blur", () => {
+                const row = state.attendanceRows[Number(inp.dataset.rowIdx)];
+                if (!row) return;
+                inp.value = toSentenceCase(inp.value);
+                row.description = inp.value;
+                evaluateAttendanceSummary();
+            });
+        });
+
+        tbody.querySelectorAll(".daily-mc-file").forEach((fileInp) => {
+            fileInp.addEventListener("change", async () => {
+                const file = fileInp.files[0];
+                const row = state.attendanceRows[Number(fileInp.dataset.rowIdx)];
+                const docKind = fileInp.dataset.docKind || "attendance-proof";
+                if (!file || !row) return;
+                try {
+                    showToast(`Uploading supporting proof for ${row.displayDate}...`, "info");
+                    const docInfo = await window.AppSupabase.uploadSupportingDocument(file, currentClaim.id, docKind);
+                    row.mcDocName = docInfo.name;
+                    row.mcDocPath = docInfo.path;
+                    row.mcDocUrl = docInfo.url;
+                    showToast(`Supporting proof uploaded for ${row.displayDate}.`, "success");
+                    renderAttendanceTableRows();
+                } catch (err) {
+                    showToast(err.message || "Failed to upload document.", "error");
+                }
+            });
+        });
+    }
+
+    function serializeAttendanceEntries() {
+        return state.attendanceRows
+            .filter((r) => r.lockReason !== "future")
+            .map((r) => ({
+                isoDate: r.isoDate,
+                displayDate: r.displayDate,
+                dayName: r.dayName,
+                status: r.status,
+                description: toSentenceCase(r.description || ""),
+                checkIn: r.checkIn || "",
+                checkOut: r.checkOut || "",
+                checkInIso: r.checkInIso || "",
+                checkOutIso: r.checkOutIso || "",
+                gpsIn: r.gpsIn || null,
+                gpsOut: r.gpsOut || null,
+                punchMode: r.punchMode || "",
+                verifiedBy: r.verifiedBy || "",
+                mcDocName: r.mcDocName || "",
+                mcDocPath: r.mcDocPath || "",
+                mcDocUrl: r.mcDocUrl || ""
+            }));
+    }
+
+    function validateAttendanceBeforeSave() {
+        for (const row of state.attendanceRows) {
+            if (row.lockReason === "future" || row.lockReason === "holiday" || row.lockReason === "weekend") continue;
+            if (!row.status || row.status === "Rejected Missed Punch") continue;
+
+            if (row.status === "Work Day") {
+                if (row.punchMode === "manager_verified") continue;
+                if (!row.checkIn || !row.checkOut) {
+                    return `Attendance incomplete on ${row.displayDate}: You must complete both live Clock-In and Clock-Out (or mark Leave).`;
+                }
+                if (!isMeaningfulText(row.description, 3)) {
+                    return `Attendance incomplete on ${row.displayDate}: Please enter a meaningful Daily Work Log.`;
+                }
+            } else if (row.status === "Missed Punch") {
+                if (!isMeaningfulText(row.description, 4)) {
+                    return `Missed Punch on ${row.displayDate} requires a work log and explanation for your Approval Manager.`;
+                }
+                if (!row.mcDocName && !row.mcDocUrl) {
+                    return `Missed Punch on ${row.displayDate} requires an uploaded supporting proof document for Manager verification.`;
+                }
+            } else if (row.status === "Day Leave") {
+                if (!isMeaningfulText(row.description, 3)) {
+                    return `Day Leave on ${row.displayDate} requires a valid leave reason.`;
+                }
+                if (state.overtime.some((o) => o.claim_date === row.isoDate) || state.mileage.some((m) => m.claim_date === row.isoDate)) {
+                    return `Logical conflict on ${row.displayDate}: Cannot mark Day Leave on a date with Overtime or Mileage claims.`;
+                }
+            } else if (row.status === "Medical Leave") {
+                if (!isMeaningfulText(row.description, 3)) {
+                    return `Medical Leave on ${row.displayDate} requires Clinic name and MC reference details.`;
+                }
+                if (!row.mcDocName && !row.mcDocUrl) {
+                    return `Medical Leave on ${row.displayDate} requires an uploaded official Medical Certificate (MC).`;
+                }
+                if (state.overtime.some((o) => o.claim_date === row.isoDate) || state.mileage.some((m) => m.claim_date === row.isoDate)) {
+                    return `Logical conflict on ${row.displayDate}: Cannot mark Medical Leave on a date with Overtime or Mileage claims.`;
+                }
+            }
         }
+        return null;
     }
 
     function downloadDailyTimesheetCsv() {
-        const entries = collectDailyTimesheetEntries();
+        const entries = serializeAttendanceEntries();
         const lines = [
             `"Intern Name","${currentUser.full_name.replace(/"/g, '""')}"`,
             `"Staff ID","${currentUser.staff_id}"`,
             `"Month","${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year}"`,
             `"Approval Manager","${(currentUser.approval_manager || "").replace(/"/g, '""')}"`,
             "",
-            `"Date","Day","Status","Daily Job Description"`
+            `"Date","Day","Status","Check-In","Check-Out","Verification","GPS In","GPS Out","Work Log / Leave Reason"`
         ];
 
         entries.forEach((e) => {
-            lines.push(`"${e.displayDate}","${e.dayName}","${e.status}","${e.description.replace(/"/g, '""')}"`);
+            lines.push(
+                `"${e.displayDate}","${e.dayName}","${e.status || "Unpunched"}","${e.checkIn || "-"}","${e.checkOut || "-"}","${e.punchMode || "-"}","${e.gpsIn?.label || "-"}","${e.gpsOut?.label || "-"}","${(e.description || "").replace(/"/g, '""')}"`
+            );
         });
 
         const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `timesheet-${currentUser.staff_id}-${getMonthName(currentClaim.claim_month)}-${currentClaim.claim_year}.csv`;
+        a.download = `attendance-${currentUser.staff_id}-${getMonthName(currentClaim.claim_month)}-${currentClaim.claim_year}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -512,20 +1303,35 @@
 
         document.getElementById("dailyBasicAllowance").value = formatCurrency(basicSalary);
         document.getElementById("dailyTotalMonthDays").value = totalMonthDays;
-        document.getElementById("dailyEntitledDays").value = existing ? existing.entitled_days : "";
         document.getElementById("dailyEntitledDays").max = totalMonthDays;
 
         const delBtn = document.getElementById("btnDailyDelete");
         delBtn.style.display = existing ? "inline-flex" : "none";
 
-        renderDailyTimesheet(existing);
-        updateDailyAllowancePreview();
+        document.getElementById("dailyTimesheetSubtitle").textContent =
+            `${getMonthName(currentClaim.claim_month)} ${currentClaim.claim_year} — real-time GPS clock-in only (missed punches require uploaded proof & Manager verification)`;
+
+        state.attendanceRows = buildAttendanceRows(
+            currentClaim.claim_month,
+            currentClaim.claim_year,
+            existing?.timesheet_entries
+        );
+
+        renderAttendanceTableRows();
+        startLiveClock();
+        updatePunchBarUI();
+        evaluateAttendanceSummary();
     }
 
-    function updateDailyAllowancePreview() {
+    function updateDailyAllowancePreview(forcedEntitledDays) {
         const basicSalary = Number(currentUser.basic_salary || 1200);
         const totalMonthDays = getDaysInMonth(currentClaim.claim_month, currentClaim.claim_year);
-        const days = Math.max(0, Number(document.getElementById("dailyEntitledDays").value) || 0);
+        const days = Math.max(
+            0,
+            forcedEntitledDays !== undefined
+                ? Number(forcedEntitledDays)
+                : Number(document.getElementById("dailyEntitledDays").value) || 0
+        );
         const clampedDays = Math.min(days, totalMonthDays);
         const amount =
             clampedDays === totalMonthDays
@@ -536,22 +1342,32 @@
     }
 
     async function saveDailyClaim() {
-        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview();
-        const rawDays = Number(document.getElementById("dailyEntitledDays").value);
-        if (isNaN(rawDays) || rawDays <= 0 || rawDays > totalMonthDays) {
-            showToast(`Enter valid entitled days between 0.5 and ${totalMonthDays}.`, "warning");
+        const validationErr = validateAttendanceBeforeSave();
+        if (validationErr) {
+            showToast(validationErr, "warning");
+            return;
+        }
+
+        const { entitledDays, pendingManagerDays } = evaluateAttendanceSummary();
+        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview(entitledDays);
+        if (entitledDays <= 0 && pendingManagerDays <= 0) {
+            showToast("No verified attendance or pending Missed Punch requests to submit. Clock In/Out live or upload Missed Punch proof for Manager verification.", "warning");
             return;
         }
 
         const existing = state.daily[0] || null;
-        const timesheetEntries = collectDailyTimesheetEntries();
+        const timesheetEntries = serializeAttendanceEntries();
+        const descText =
+            pendingManagerDays > 0
+                ? `${days} verified days (${pendingManagerDays} pending manager verification)`
+                : `${days} verified attendance days`;
 
         try {
             const midDate = `${currentClaim.claim_year}-${String(currentClaim.claim_month).padStart(2, "0")}-15`;
             const payload = {
                 claim_id: currentClaim.id,
                 claim_date: midDate,
-                description: `${days} days`,
+                description: toSentenceCase(descText),
                 request_by: currentUser.staff_id,
                 time_from: "9:00 am",
                 time_to: "6:00 pm",
@@ -571,7 +1387,12 @@
                 if (error) throw error;
             }
 
-            showToast("Daily claim and timesheet saved.", "success");
+            showToast(
+                pendingManagerDays > 0
+                    ? `Attendance saved. ${pendingManagerDays} Missed Punch day(s) will be calculated once verified by your Approval Manager.`
+                    : "Daily claim and verified attendance log saved.",
+                "success"
+            );
             await refreshAllClaimData();
         } catch (err) {
             showToast(err.message || "Failed to save daily claim.", "error");
@@ -591,15 +1412,19 @@
             const docCell = item.supp_doc_url
                 ? `<a href="${escapeHtml(item.supp_doc_url)}" target="_blank" rel="noopener">${escapeHtml(item.supp_doc_name || "View")}</a>`
                 : escapeHtml(item.supp_doc_name || "-");
+            const calInfo = getMalaysianDayInfo(item.claim_date);
+            const dayTypeLabel = calInfo.isPublicHoliday
+                ? `${escapeHtml(item.day_type)} (${escapeHtml(calInfo.holidayName)})`
+                : escapeHtml(item.day_type);
             html += `
                 <tr>
                     <td class="text-center">${idx + 1}.</td>
                     <td>${formatDateMY(item.claim_date)}</td>
-                    <td>${escapeHtml(item.description)}</td>
+                    <td>${escapeHtml(toSentenceCase(item.description))}</td>
                     <td>${escapeHtml(item.request_by)}</td>
                     <td>${escapeHtml(item.time_from)}</td>
                     <td>${escapeHtml(item.time_to)}</td>
-                    <td>${escapeHtml(item.day_type)}</td>
+                    <td>${dayTypeLabel}</td>
                     <td class="text-right">${Number(item.rest_time_hrs).toFixed(2)}</td>
                     <td class="text-right">${Number(item.no_of_hrs).toFixed(2)}</td>
                     <td class="text-right">${formatCurrency(item.hourly_wage)}</td>
@@ -612,19 +1437,33 @@
         });
 
         const nextIdx = editingItem ? state.overtime.findIndex((r) => r.id === editingItem.id) + 1 : state.overtime.length + 1;
-        const tFrom = parse12HourString(editingItem?.time_from || "6:00 pm");
-        const tTo = parse12HourString(editingItem?.time_to || "8:00 pm");
+        const initialDate = editingItem ? editingItem.claim_date : defaultDateForClaim();
+        const initialDayInfo = getMalaysianDayInfo(initialDate);
+        const tFrom = parse12HourString(editingItem?.time_from || (initialDayInfo.otDayType === "Normal Day" ? "6:00 pm" : "9:00 am"));
+        const tTo = parse12HourString(editingItem?.time_to || (initialDayInfo.otDayType === "Normal Day" ? "8:00 pm" : "1:00 pm"));
         const salaryDefault = editingItem ? editingItem.basic_salary_used : Number(currentUser.basic_salary || 1200);
+
+        const defaultReqBy = editingItem?.request_by ||
+            (state.managers.some((m) => m.full_name === currentUser.approval_manager) ? currentUser.approval_manager : "");
 
         html += `
             <tr style="background: #f8fbff;">
                 <td class="text-center">${nextIdx}.</td>
                 <td>
-                    <input type="date" id="otDate" value="${editingItem ? editingItem.claim_date : defaultDateForClaim()}">
-                    <button type="button" class="btn btn-outline btn-xs" id="btnOtCheckDate" style="margin-top: 4px;">check</button>
+                    <input type="date" id="otDate" value="${initialDate}">
                 </td>
-                <td><input type="text" id="otDesc" value="${escapeHtml(editingItem?.description || "")}" placeholder="Task description"></td>
-                <td><input type="text" id="otRequestBy" value="${escapeHtml(editingItem?.request_by || "")}" placeholder="Requested by"></td>
+                <td><input type="text" id="otDesc" value="${escapeHtml(toSentenceCase(editingItem?.description || ""))}" placeholder="Task description"></td>
+                <td>
+                    <select id="otRequestBy">
+                        <option value="">[Select Manager]</option>
+                        ${state.managers
+                            .map(
+                                (m) =>
+                                    `<option value="${escapeHtml(m.full_name)}" ${defaultReqBy === m.full_name ? "selected" : ""}>${escapeHtml(m.full_name)}</option>`
+                            )
+                            .join("")}
+                    </select>
+                </td>
                 <td>
                     <div class="time-picker-box">
                         <input type="number" id="otFromHr" min="1" max="12" value="${tFrom.hour}">
@@ -648,16 +1487,17 @@
                     </div>
                 </td>
                 <td>
-                    <select id="otDayType">
-                        ${DAY_TYPES.map((d) => `<option value="${d}" ${(editingItem?.day_type || "Normal Day") === d ? "selected" : ""}>${d}</option>`).join("")}
+                    <select id="otDayType" disabled title="Day type and rate are automatically detected from the selected date">
+                        ${DAY_TYPES.map((d) => `<option value="${d}" ${initialDayInfo.otDayType === d ? "selected" : ""}>${d}</option>`).join("")}
                     </select>
+                    <div class="ot-rate-hint" id="otRateHint">${escapeHtml(initialDayInfo.otRateSummary)}</div>
                 </td>
                 <td><input type="number" id="otRest" step="0.5" min="0" value="${editingItem ? editingItem.rest_time_hrs : 0}"></td>
                 <td><input type="text" id="otHrs" readonly></td>
                 <td>
                     <input type="text" id="otHourlyWage" readonly>
-                    <input type="number" id="otBasicSalary" step="0.01" min="0" value="${Number(salaryDefault).toFixed(2)}" style="margin-top: 4px;">
-                    <div style="color: #dc2626; font-size: 10px; text-align: center;">(Basic Salary)</div>
+                    <input type="number" id="otBasicSalary" step="0.01" min="0" value="${Number(salaryDefault).toFixed(2)}" readonly class="readonly-light" style="margin-top: 4px;">
+                    <div style="color: #64748b; font-size: 10px; text-align: center;">(Basic Salary)</div>
                 </td>
                 <td><input type="text" id="otAllowanceHr" readonly></td>
                 <td><input type="text" id="otTotalInput" readonly></td>
@@ -675,27 +1515,27 @@
         const sum = state.overtime.reduce((acc, r) => acc + Number(r.amount || 0), 0);
         document.getElementById("otTotalCell").textContent = formatCurrency(sum);
 
-        // Live calculate OT fields
-        const recalcIds = ["otFromHr", "otFromMin", "otToHr", "otToMin", "otDayType", "otRest", "otBasicSalary"];
+        wireSentenceCaseInput(document.getElementById("otDesc"));
+
+        function syncOtDayFromDate() {
+            const dateVal = document.getElementById("otDate").value;
+            const info = getMalaysianDayInfo(dateVal);
+            const daySel = document.getElementById("otDayType");
+            const hintEl = document.getElementById("otRateHint");
+            if (info.valid) {
+                daySel.value = info.otDayType;
+                hintEl.textContent = info.otRateSummary;
+            }
+            updateOtPreview();
+        }
+
+        document.getElementById("otDate").addEventListener("change", syncOtDayFromDate);
+        document.getElementById("otDate").addEventListener("input", syncOtDayFromDate);
+
+        const recalcIds = ["otFromHr", "otFromMin", "otToHr", "otToMin", "otRest"];
         recalcIds.forEach((id) => document.getElementById(id).addEventListener("input", updateOtPreview));
         document.querySelectorAll('input[name="otFromAmPm"], input[name="otToAmPm"]').forEach((r) => {
             r.addEventListener("change", updateOtPreview);
-        });
-
-        document.getElementById("btnOtCheckDate").addEventListener("click", () => {
-            const val = document.getElementById("otDate").value;
-            if (!val) {
-                showToast("Select a date first.", "warning");
-                return;
-            }
-            const dt = new Date(val + "T00:00:00");
-            const dow = dt.getDay();
-            let suggested = "Normal Day";
-            if (dow === 0) suggested = "Rest Day";
-            else if (dow === 6) suggested = "Off Day";
-            document.getElementById("otDayType").value = suggested;
-            updateOtPreview();
-            showToast(`Date verified: ${formatDateMY(val)} (${suggested}).`, "info");
         });
 
         document.getElementById("btnOtSave").addEventListener("click", saveOvertimeRow);
@@ -705,22 +1545,47 @@
         }));
         tbody.querySelectorAll("[data-ot-del]").forEach((b) => b.addEventListener("click", () => deleteLineItem("claim_overtime", b.dataset.otDel)));
 
-        updateOtPreview();
+        syncOtDayFromDate();
+    }
+
+    function getOtTimeInterval(fromStr, toStr) {
+        const f = parse12HourString(fromStr);
+        const t = parse12HourString(toStr);
+        const s = toMinutes24(f.hour, f.minute, f.ampm);
+        let e = toMinutes24(t.hour, t.minute, t.ampm);
+        if (s === null || e === null || s === e) return null;
+        if (e < s) e += 1440;
+        return [s, e];
+    }
+
+    function intervalsOverlap(aStart, aEnd, bStart, bEnd) {
+        return Math.max(aStart, bStart) < Math.min(aEnd, bEnd);
     }
 
     function getOtFormCalculation() {
+        const dateVal = document.getElementById("otDate").value;
+        const dayInfo = getMalaysianDayInfo(dateVal);
+        const dayType = dayInfo.valid ? dayInfo.otDayType : document.getElementById("otDayType").value;
         const fromHour = document.getElementById("otFromHr").value;
         const fromMin = document.getElementById("otFromMin").value;
         const fromAmPm = document.querySelector('input[name="otFromAmPm"]:checked')?.value || "PM";
         const toHour = document.getElementById("otToHr").value;
         const toMin = document.getElementById("otToMin").value;
         const toAmPm = document.querySelector('input[name="otToAmPm"]:checked')?.value || "PM";
-        const dayType = document.getElementById("otDayType").value;
         const restHours = document.getElementById("otRest").value;
         const basicSalary = document.getElementById("otBasicSalary").value;
 
         return {
-            fromHour, fromMin, fromAmPm, toHour, toMin, toAmPm, dayType, restHours, basicSalary,
+            fromHour,
+            fromMin,
+            fromAmPm,
+            toHour,
+            toMin,
+            toAmPm,
+            dayType,
+            dayInfo,
+            restHours,
+            basicSalary,
             calc: calculateOvertime({ fromHour, fromMin, fromAmPm, toHour, toMin, toAmPm, restHours, dayType, basicSalary })
         };
     }
@@ -735,16 +1600,77 @@
 
     async function saveOvertimeRow() {
         const claimDate = document.getElementById("otDate").value;
-        const desc = document.getElementById("otDesc").value.trim();
+        const desc = toSentenceCase(document.getElementById("otDesc").value);
         const reqBy = document.getElementById("otRequestBy").value.trim();
         const { fromHour, fromMin, fromAmPm, toHour, toMin, toAmPm, dayType, restHours, basicSalary, calc } = getOtFormCalculation();
+        const editingItem = state.overtime.find((r) => r.id === state.editingId.overtime);
 
-        if (!claimDate || !desc || !reqBy || !calc.valid || calc.hours <= 0) {
-            showToast("Please fill Date, Description, Request By, and valid Time From/To.", "warning");
+        const dateErr = validateClaimItemDate(claimDate, "Overtime", true);
+        if (dateErr) {
+            showToast(dateErr, "warning");
             return;
         }
 
-        const editingItem = state.overtime.find((r) => r.id === state.editingId.overtime);
+        if (!isMeaningfulText(desc, 4)) {
+            showToast("Please enter a clear, meaningful task description for Overtime.", "warning");
+            return;
+        }
+
+        if (!reqBy || !state.managers.some((m) => m.full_name === reqBy)) {
+            showToast("Please select a registered Approval Manager in 'Request By'.", "warning");
+            return;
+        }
+
+        if (!calc.valid) {
+            showToast("Invalid Time From / Time To: start and end times cannot be identical, and rest time must be less than total duration.", "warning");
+            return;
+        }
+
+        if (calc.hours < 0.5) {
+            showToast("Overtime duration must be at least 0.50 hours (30 minutes).", "warning");
+            return;
+        }
+
+        const startMins = calc.startMins;
+        const endMins = calc.endMins < startMins ? calc.endMins + 1440 : calc.endMins;
+
+        // Normal Working Day office-hours sanity check (9:00 AM = 540 .. 6:00 PM = 1080)
+        if (dayType === "Normal Day") {
+            const overlapsTodayOffice = intervalsOverlap(startMins, endMins, 540, 1080);
+            const overlapsNextDayOffice = intervalsOverlap(startMins, endMins, 540 + 1440, 1080 + 1440);
+            if (overlapsTodayOffice || overlapsNextDayOffice) {
+                showToast("Illogical Overtime: On a Normal Working Day, overtime cannot overlap regular working hours (9:00 AM – 6:00 PM).", "warning");
+                return;
+            }
+            if (calc.hours > 12) {
+                showToast("Unrealistic Overtime: Normal Working Day overtime cannot exceed 12.00 hours.", "warning");
+                return;
+            }
+        } else if (calc.hours > 16) {
+            showToast(`Unrealistic Overtime: Single-day overtime on ${dayType} cannot exceed 16.00 hours.`, "warning");
+            return;
+        }
+
+        // Prevent duplicate or overlapping OT intervals on the same date
+        const sameDayOthers = state.overtime.filter((r) => r.id !== editingItem?.id && r.claim_date === claimDate);
+        for (const existingOt of sameDayOthers) {
+            const iv = getOtTimeInterval(existingOt.time_from, existingOt.time_to);
+            if (iv && intervalsOverlap(startMins, endMins, iv[0], iv[1])) {
+                showToast(
+                    `Redundant / overlapping Overtime: ${format12Hour(fromHour, fromMin, fromAmPm)} – ${format12Hour(toHour, toMin, toAmPm)} overlaps an existing OT claim (${existingOt.time_from} – ${existingOt.time_to}) on ${formatDateMY(claimDate)}.`,
+                    "warning"
+                );
+                return;
+            }
+        }
+
+        const totalDayOtHours = sameDayOthers.reduce((acc, r) => acc + Number(r.no_of_hrs || 0), 0) + calc.hours;
+        const maxCombined = dayType === "Normal Day" ? 12 : 16;
+        if (totalDayOtHours > maxCombined) {
+            showToast(`Combined overtime on ${formatDateMY(claimDate)} (${totalDayOtHours.toFixed(2)} hrs) exceeds logical daily limit (${maxCombined} hrs).`, "warning");
+            return;
+        }
+
         const file = document.getElementById("otFile").files[0];
 
         try {
@@ -767,7 +1693,7 @@
                 day_type: dayType,
                 rest_time_hrs: Number(restHours) || 0,
                 no_of_hrs: calc.hours,
-                basic_salary_used: Number(basicSalary) || 1200,
+                basic_salary_used: Number(basicSalary) || Number(currentUser.basic_salary || 1200),
                 hourly_wage: calc.hourlyWage,
                 ot_allowance_per_hr: calc.otRatePerHr,
                 amount: calc.total,
@@ -810,10 +1736,10 @@
                 <tr>
                     <td class="text-center">${idx + 1}.</td>
                     <td>${formatDateMY(item.claim_date)}</td>
-                    <td>${escapeHtml(item.vehicle_type)}</td>
+                    <td>${escapeHtml(formatVehicleTypeLabel(item.vehicle_type))}</td>
                     <td>${escapeHtml(item.route_from)}</td>
                     <td>${escapeHtml(item.route_to)}</td>
-                    <td>${escapeHtml(item.purpose)}</td>
+                    <td>${escapeHtml(toSentenceCase(item.purpose))}</td>
                     <td style="font-size: 11px;">
                         Mileage: ${Number(item.mileage_km).toFixed(1)} km (RM ${formatCurrency(item.mileage_amount)})<br>
                         Parking: RM ${formatCurrency(item.parking_amount)} | Toll: RM ${formatCurrency(item.toll_amount)}<br>
@@ -837,12 +1763,12 @@
                 <td><input type="date" id="milDate" value="${editingItem ? editingItem.claim_date : defaultDateForClaim()}"></td>
                 <td>
                     <select id="milVehicle">
-                        ${VEHICLE_TYPES.map((v) => `<option value="${v.label}" ${selectedVehicle === v.label ? "selected" : ""}>${v.label}</option>`).join("")}
+                        ${VEHICLE_TYPES.map((v) => `<option value="${escapeHtml(v.value)}" ${selectedVehicle === v.value ? "selected" : ""}>${escapeHtml(v.label)}</option>`).join("")}
                     </select>
                 </td>
                 <td><input type="text" id="milFrom" value="${escapeHtml(editingItem?.route_from || "")}" placeholder="From"></td>
                 <td><input type="text" id="milTo" value="${escapeHtml(editingItem?.route_to || "")}" placeholder="To"></td>
-                <td><input type="text" id="milPurpose" value="${escapeHtml(editingItem?.purpose || "")}" placeholder="Purpose"></td>
+                <td><input type="text" id="milPurpose" value="${escapeHtml(toSentenceCase(editingItem?.purpose || ""))}" placeholder="Purpose"></td>
                 <td>
                     <div class="mileage-stacked-inputs">
                         <div class="mileage-input-row">
@@ -880,6 +1806,8 @@
 
         const sum = state.mileage.reduce((acc, r) => acc + Number(r.total_amount || 0), 0);
         document.getElementById("mileageTotalCell").textContent = formatCurrency(sum);
+
+        wireSentenceCaseInput(document.getElementById("milPurpose"));
 
         const vehicleSel = document.getElementById("milVehicle");
         const kmEl = document.getElementById("milKm");
@@ -922,7 +1850,7 @@
         const vehicle = document.getElementById("milVehicle").value;
         const isPublic = vehicle === "Public Transport";
         const isTollDisabled = isPublic || vehicle === "Motorcycle RM0.50";
-        const rate = VEHICLE_TYPES.find((v) => v.label === vehicle)?.rate || 0;
+        const rate = VEHICLE_TYPES.find((v) => v.value === vehicle)?.rate || 0;
         const km = isPublic ? 0 : Math.max(0, Number(document.getElementById("milKm").value) || 0);
         const parking = isPublic ? 0 : Math.max(0, Number(document.getElementById("milParking").value) || 0);
         const toll = isTollDisabled ? 0 : Math.max(0, Number(document.getElementById("milToll").value) || 0);
@@ -930,23 +1858,81 @@
         const mileageAmt = round2(km * rate);
         const total = round2(mileageAmt + parking + toll + pub);
         document.getElementById("milTotalInput").value = total > 0 ? total.toFixed(2) : "";
-        return { vehicle, rate, km, mileageAmt, parking, toll, pub, total };
+        return { vehicle, rate, km, mileageAmt, parking, toll, pub, total, isPublic };
     }
 
     async function saveMileageRow() {
         const claimDate = document.getElementById("milDate").value;
-        const from = document.getElementById("milFrom").value.trim();
-        const to = document.getElementById("milTo").value.trim();
-        const purpose = document.getElementById("milPurpose").value.trim();
-        const { vehicle, rate, km, mileageAmt, parking, toll, pub, total } = updateMileagePreview();
+        const from = document.getElementById("milFrom").value.trim().replace(/\s+/g, " ");
+        const to = document.getElementById("milTo").value.trim().replace(/\s+/g, " ");
+        const purpose = toSentenceCase(document.getElementById("milPurpose").value);
+        const { vehicle, rate, km, mileageAmt, parking, toll, pub, total, isPublic } = updateMileagePreview();
+        const editingItem = state.mileage.find((r) => r.id === state.editingId.mileage);
+        const file = document.getElementById("milFile").files[0];
 
         if (!claimDate || !from || !to || !purpose || total <= 0) {
-            showToast("Please fill Date, From, To, Purpose, and Mileage/Transport amounts.", "warning");
+            showToast("Please fill Date, From, To, Purpose, and valid Mileage/Transport amounts.", "warning");
             return;
         }
 
-        const editingItem = state.mileage.find((r) => r.id === state.editingId.mileage);
-        const file = document.getElementById("milFile").files[0];
+        const dateErr = validateClaimItemDate(claimDate, "Mileage", true);
+        if (dateErr) {
+            showToast(dateErr, "warning");
+            return;
+        }
+
+        if (!isValidLocationText(from) || !isValidLocationText(to)) {
+            showToast("Please enter valid 'From' and 'To' location names.", "warning");
+            return;
+        }
+
+        if (normalizeKey(from) === normalizeKey(to)) {
+            showToast("Illogical route: 'From' and 'To' locations cannot be identical.", "warning");
+            return;
+        }
+
+        if (!isMeaningfulText(purpose, 4)) {
+            showToast("Please enter a clear, meaningful trip purpose.", "warning");
+            return;
+        }
+
+        if (!isPublic && km <= 0) {
+            showToast(`Illogical ${formatVehicleTypeLabel(vehicle)} claim: Mileage distance (km) must be greater than 0 km.`, "warning");
+            return;
+        }
+
+        if (km > 1000 || parking > 250 || toll > 300 || pub > 1000) {
+            showToast("Unrealistic mileage or fare figure entered. Please verify distance (max 1,000 km) and receipt amounts.", "warning");
+            return;
+        }
+
+        if ((pub > 0 || parking > 0 || toll > 0) && !file && !editingItem?.supp_doc_name) {
+            showToast("Supporting document (official receipt) is mandatory when claiming Public Transport, Parking, or Toll.", "warning");
+            return;
+        }
+
+        // Anti-redundancy checks against existing mileage entries
+        const others = state.mileage.filter((r) => r.id !== editingItem?.id);
+        const duplicateTrip = others.find(
+            (r) =>
+                r.claim_date === claimDate &&
+                normalizeKey(r.route_from) === normalizeKey(from) &&
+                normalizeKey(r.route_to) === normalizeKey(to) &&
+                (normalizeKey(r.purpose) === normalizeKey(purpose) ||
+                    (Number(r.mileage_km) === km && Number(r.total_amount) === total))
+        );
+        if (duplicateTrip) {
+            showToast(
+                `Redundant mileage claim: An identical trip from "${from}" to "${to}" on ${formatDateMY(claimDate)} already exists.`,
+                "warning"
+            );
+            return;
+        }
+
+        if (file && others.some((r) => r.supp_doc_name && normalizeKey(r.supp_doc_name) === normalizeKey(file.name))) {
+            showToast("Duplicate supporting document: This receipt file is already attached to another mileage entry.", "warning");
+            return;
+        }
 
         try {
             let docInfo = {
@@ -1046,6 +2032,12 @@
             return;
         }
 
+        const now = new Date();
+        if (year > now.getFullYear() || (year === now.getFullYear() && month > now.getMonth() + 1)) {
+            showToast("Illogical claim period: Cannot create claims for a future month.", "warning");
+            return;
+        }
+
         const btn = document.getElementById("btnStep1Yes");
         btn.disabled = true;
 
@@ -1061,7 +2053,6 @@
                 window.AppAuth.setSession(currentUser);
             }
 
-            // Check existing non-rejected/non-cancelled claim for month/year
             const { data: existingList, error: findErr } = await sb
                 .from("claims")
                 .select("*")
@@ -1089,7 +2080,6 @@
                 }
             }
 
-            // Create new claim
             const { data: created, error: createErr } = await sb
                 .from("claims")
                 .insert({
@@ -1115,29 +2105,48 @@
         }
     }
 
-    async function syncTimesheetBeforeSubmit() {
-        const timesheetEntries = collectDailyTimesheetEntries();
-        const hasTimesheetData = timesheetEntries.some((e) => e.status || e.description);
+    async function syncAttendanceBeforeSubmit() {
+        const hasManualWorkdaySelection = state.attendanceRows.some((r) => !r.locked && r.status);
         const existing = state.daily[0] || null;
-        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview();
-        const rawDays = Number(document.getElementById("dailyEntitledDays").value);
+
+        if (!existing && !hasManualWorkdaySelection) {
+            return null;
+        }
+
+        const attErr = validateAttendanceBeforeSave();
+        if (attErr) {
+            throw new Error(attErr);
+        }
+
+        const { entitledDays, pendingManagerDays } = evaluateAttendanceSummary();
+        const { basicSalary, totalMonthDays, days, amount } = updateDailyAllowancePreview(entitledDays);
+        const timesheetEntries = serializeAttendanceEntries();
+        const descText =
+            pendingManagerDays > 0
+                ? `${days} verified days (${pendingManagerDays} pending manager verification)`
+                : `${days} verified attendance days`;
 
         if (existing) {
-            const updatePayload = { timesheet_entries: timesheetEntries };
-            if (!isNaN(rawDays) && rawDays > 0 && rawDays <= totalMonthDays) {
-                updatePayload.entitled_days = days;
-                updatePayload.description = `${days} days`;
-                updatePayload.amount = amount;
+            if (entitledDays <= 0 && pendingManagerDays <= 0) {
+                throw new Error("Daily claim has 0 verified entitled days and 0 pending Missed Punch requests. Complete your Daily Attendance Log or delete the Daily Claim.");
             }
-            const { error } = await sb.from("claim_daily").update(updatePayload).eq("id", existing.id);
+            const { error } = await sb
+                .from("claim_daily")
+                .update({
+                    entitled_days: days,
+                    description: toSentenceCase(descText),
+                    amount,
+                    timesheet_entries: timesheetEntries
+                })
+                .eq("id", existing.id);
             if (error) throw error;
             await refreshAllClaimData();
-        } else if (hasTimesheetData && !isNaN(rawDays) && rawDays > 0 && rawDays <= totalMonthDays) {
+        } else if (hasManualWorkdaySelection && (entitledDays > 0 || pendingManagerDays > 0)) {
             const midDate = `${currentClaim.claim_year}-${String(currentClaim.claim_month).padStart(2, "0")}-15`;
             const { error } = await sb.from("claim_daily").insert({
                 claim_id: currentClaim.id,
                 claim_date: midDate,
-                description: `${days} days`,
+                description: toSentenceCase(descText),
                 request_by: currentUser.staff_id,
                 time_from: "9:00 am",
                 time_to: "6:00 pm",
@@ -1151,6 +2160,7 @@
             if (error) throw error;
             await refreshAllClaimData();
         }
+        return null;
     }
 
     async function handleSendForApproval() {
@@ -1165,10 +2175,15 @@
         btn.disabled = true;
 
         try {
-            await syncTimesheetBeforeSubmit();
+            await syncAttendanceBeforeSubmit();
 
-            if (Number(currentClaim.total_amount || 0) <= 0) {
-                showToast("Please add at least one claim item before sending for approval.", "warning");
+            const hasPendingManagerAttendance =
+                state.daily[0] &&
+                Array.isArray(state.daily[0].timesheet_entries) &&
+                state.daily[0].timesheet_entries.some((e) => e && e.status === "Missed Punch");
+
+            if (Number(currentClaim.total_amount || 0) <= 0 && !hasPendingManagerAttendance) {
+                showToast("Please add at least one valid claim item (or Missed Punch attendance proof) before sending for approval.", "warning");
                 btn.disabled = false;
                 return;
             }
@@ -1184,7 +2199,7 @@
 
             if (error) throw error;
 
-            showToast("Claim and timesheet sent for approval! Opening printable form...", "success");
+            showToast("Claim and attendance log sent for approval! Opening printable form...", "success");
             window.location.href = `profile-details.html?id=${encodeURIComponent(currentClaim.id)}&print=1`;
         } catch (err) {
             showToast(err.message || "Submission failed.", "error");
@@ -1203,6 +2218,10 @@
             window.location.href = "index.html";
             return;
         }
+
+        const refreshed = await window.AppAuth.refreshSessionProfile();
+        if (refreshed) currentUser = refreshed;
+        await loadRegisteredManagers();
 
         const params = new URLSearchParams(window.location.search);
         const editClaimId = params.get("claimId");
@@ -1243,8 +2262,13 @@
             btn.addEventListener("click", () => switchTab(btn.dataset.tab));
         });
 
-        // Daily Claims live preview, timesheet sync & submit
-        document.getElementById("dailyEntitledDays").addEventListener("input", updateDailyAllowancePreview);
+        // Live Clock-In / Clock-Out buttons
+        const btnIn = document.getElementById("btnClockIn");
+        const btnOut = document.getElementById("btnClockOut");
+        if (btnIn) btnIn.addEventListener("click", () => handleLiveClockPunch("in"));
+        if (btnOut) btnOut.addEventListener("click", () => handleLiveClockPunch("out"));
+
+        // Daily Claims export, submit & delete
         document.getElementById("btnDailyDownloadTs").addEventListener("click", downloadDailyTimesheetCsv);
         document.getElementById("btnDailySubmit").addEventListener("click", saveDailyClaim);
         document.getElementById("btnDailyDelete").addEventListener("click", async () => {
