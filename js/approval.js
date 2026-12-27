@@ -330,7 +330,9 @@
 
         document.getElementById("apName").textContent = currentUser.full_name;
         document.getElementById("apRole").textContent = window.AppAuth.getRoleLabel(currentUser.role);
-        document.getElementById("apCompany").textContent = currentUser.company || "CTCMY";
+        document.getElementById("apCompany").textContent = "";
+        const apDeptEl = document.getElementById("apDepartment");
+        if (apDeptEl) apDeptEl.textContent = currentUser.department_name || "-";
 
         const statusFilter = document.getElementById("apStatusFilter");
         if (currentUser.role === "finance") {

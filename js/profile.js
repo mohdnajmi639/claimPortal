@@ -66,7 +66,9 @@
         }
 
         document.getElementById("prName").textContent = currentUser.full_name;
-        document.getElementById("prCompany").textContent = currentUser.company || "CTCMY";
+        document.getElementById("prCompany").textContent = "";
+        const prDeptEl = document.getElementById("prDepartment");
+        if (prDeptEl) prDeptEl.textContent = currentUser.department_name || "-";
         document.getElementById("prManager").textContent = currentUser.approval_manager || "-";
 
         const yearSel = document.getElementById("prYear");

@@ -44,7 +44,7 @@
                             <th>Cust &amp; Company Name</th>
                             <th>Supplier GST ID</th>
                             <th>Sup. Doc.</th>
-                            <th>Tax Invoice in CTC Name</th>
+                            <th>Tax Invoice</th>
                             <th class="text-right">Amount (RM)</th>
                             <th class="text-right">GST @ 6% (RM)</th>
                             <th class="text-right">Total inc. GST (RM)</th>

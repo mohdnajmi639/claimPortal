@@ -74,7 +74,7 @@
                         <td>${idx + 1}.</td>
                         <td><strong>${escapeHtml(i.staff_id)}</strong></td>
                         <td>${escapeHtml(i.full_name)}</td>
-                        <td>${escapeHtml(i.company)}<br><small>${escapeHtml(i.department_name || "-")}</small></td>
+                        <td>${escapeHtml(i.department_name || "-")}</td>
                         <td>${escapeHtml(i.approval_manager || "-")}</td>
                         <td class="text-right">${formatCurrency(i.basic_salary)}</td>
                         <td>${period}</td>
@@ -114,7 +114,7 @@
         document.getElementById("mIcNumber").value = "";
         document.getElementById("mIcNumber").required = true;
         document.getElementById("mIcLabel").textContent = "IC Number *";
-        document.getElementById("mCompany").value = currentUser.company || "CTCMY";
+        document.getElementById("mCompany").value = "";
         document.getElementById("mDepartment").value = currentUser.department_name || "Information Technology";
         const mgrInput = document.getElementById("mManager");
         mgrInput.value = currentUser.full_name;
@@ -140,7 +140,7 @@
         document.getElementById("mIcNumber").value = "";
         document.getElementById("mIcNumber").required = false;
         document.getElementById("mIcLabel").textContent = "New IC Number (leave blank to keep existing)";
-        document.getElementById("mCompany").value = intern.company || "CTCMY";
+        document.getElementById("mCompany").value = intern.company || "";
         document.getElementById("mDepartment").value = intern.department_name || "";
         const mgrInput = document.getElementById("mManager");
         mgrInput.value = intern.approval_manager || "";
@@ -229,7 +229,7 @@
                     <td>${idx + 1}.</td>
                     <td><strong>${escapeHtml(m.staff_id)}</strong></td>
                     <td>${escapeHtml(m.full_name)}</td>
-                    <td>${escapeHtml(m.company || "CTCMY")}<br><small>${escapeHtml(m.department_name || "-")}</small></td>
+                    <td>${escapeHtml(m.department_name || "-")}</td>
                     <td>${escapeHtml(window.AppAuth.getRoleLabel(m.role))}</td>
                     <td style="white-space: nowrap;">
                         <button type="button" class="btn btn-primary btn-xs" data-edit-manager="${m.id}">Edit</button>
@@ -258,7 +258,7 @@
         document.getElementById("mgrIcNumber").value = "";
         document.getElementById("mgrIcNumber").required = true;
         document.getElementById("mgrIcLabel").textContent = "IC Number *";
-        document.getElementById("mgrCompany").value = currentUser.company || "CTCMY";
+        document.getElementById("mgrCompany").value = "";
         document.getElementById("mgrDepartment").value = "Information Technology";
         openModal("managerFormModal");
     }
@@ -274,7 +274,7 @@
         document.getElementById("mgrIcNumber").value = "";
         document.getElementById("mgrIcNumber").required = false;
         document.getElementById("mgrIcLabel").textContent = "New IC Number (leave blank to keep existing)";
-        document.getElementById("mgrCompany").value = mgr.company || "CTCMY";
+        document.getElementById("mgrCompany").value = mgr.company || "";
         document.getElementById("mgrDepartment").value = mgr.department_name || "";
         openModal("managerFormModal");
     }

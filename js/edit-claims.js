@@ -135,7 +135,7 @@
         }
 
         document.getElementById("edName").textContent = currentUser.full_name;
-        document.getElementById("edCompany").textContent = currentUser.company || "CTCMY";
+        document.getElementById("edCompany").textContent = "";
         document.getElementById("edDepartment").textContent = currentUser.department_name || "-";
         document.getElementById("edManager").textContent = currentUser.approval_manager || "-";
 
