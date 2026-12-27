@@ -218,7 +218,6 @@ body.login-page {
     gap: 12px;
     background: #ffffff;
     border: 1px solid var(--border-light);
-    border-left: 4px solid var(--btn-primary);
     border-radius: var(--radius);
     padding: 12px 18px;
     margin-bottom: 14px;
@@ -462,7 +461,6 @@ body.login-page {
     color: var(--text-body);
     background: var(--surface-subtle);
     border: 1px solid #e2e8f0;
-    border-left: 3px solid var(--btn-primary);
     border-radius: var(--radius-sm);
     padding: 12px 15px;
 }
@@ -1092,59 +1090,14 @@ input[type="file"]::file-selector-button:hover {
 }
 
 /* ============================================================================
-   Status Badges
+   Status Text
    ============================================================================ */
-.status-text-new,
-.status-text-pending,
-.status-text-approval,
-.status-text-verified,
-.status-text-approved,
-.status-text-rejected {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 3px;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.4;
-    border: 1px solid transparent;
-    width: fit-content;
-}
-
-.status-text-new {
-    background: #fffbeb;
-    border-color: #fcd34d;
-    color: #92400e;
-}
-
-.status-text-pending {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #334155;
-}
-
-.status-text-approval {
-    background: #fffbeb;
-    border-color: #fcd34d;
-    color: #92400e;
-}
-
-.status-text-verified {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: #1e40af;
-}
-
-.status-text-approved {
-    background: #ecfdf5;
-    border-color: #a7f3d0;
-    color: #065f46;
-}
-
-.status-text-rejected {
-    background: #fef2f2;
-    border-color: #fecaca;
-    color: #991b1b;
-}
+.status-text-new { color: #b45309; font-weight: 700; }
+.status-text-pending { color: #475569; font-weight: 600; }
+.status-text-approval { color: #b45309; font-weight: 700; }
+.status-text-verified { color: #1b3a63; font-weight: 700; }
+.status-text-approved { color: #15803d; font-weight: 700; }
+.status-text-rejected { color: #b91c1c; font-weight: 700; }
 
 /* ============================================================================
    Modals & Toasts
