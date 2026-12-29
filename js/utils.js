@@ -101,7 +101,129 @@
             .replace(/\s+/g, " ");
         if (!cleaned) return "";
         const lower = cleaned.toLowerCase();
-        return lower.charAt(0).toUpperCase() + lower.slice(1);
+        const firstLetterIdx = lower.search(/[a-z]/);
+        if (firstLetterIdx === -1) return lower;
+        return (
+            lower.slice(0, firstLetterIdx) +
+            lower.charAt(firstLetterIdx).toUpperCase() +
+            lower.slice(firstLetterIdx + 1)
+        );
+    }
+
+    /**
+     * Live typing version of sentence casing: preserves spaces and exact character positions
+     * while capitalizing the first letter and lowercasing all remaining letters.
+     */
+    function liveSentenceCase(str) {
+        if (str === null || str === undefined) return "";
+        const s = String(str);
+        if (!s) return "";
+        const lower = s.toLowerCase();
+        const firstLetterIdx = lower.search(/[a-z]/);
+        if (firstLetterIdx === -1) return lower;
+        return (
+            lower.slice(0, firstLetterIdx) +
+            lower.charAt(firstLetterIdx).toUpperCase() +
+            lower.slice(firstLetterIdx + 1)
+        );
+    }
+
+    /**
+     * Wires an input/textarea to apply sentence casing live while typing and clean trimming on blur.
+     */
+    function wireLiveSentenceCase(inputEl, onValueChange) {
+        if (!inputEl) return;
+        inputEl.addEventListener("input", () => {
+            const start = inputEl.selectionStart;
+            const end = inputEl.selectionEnd;
+            const next = liveSentenceCase(inputEl.value);
+            if (next !== inputEl.value) {
+                inputEl.value = next;
+                if (typeof start === "number" && typeof end === "number") {
+                    try {
+                        inputEl.setSelectionRange(start, end);
+                    } catch (_) {
+                        // Ignore inputs that do not support selection ranges
+                    }
+                }
+            }
+            if (typeof onValueChange === "function") {
+                onValueChange(inputEl.value);
+            }
+        });
+        inputEl.addEventListener("blur", () => {
+            const cleaned = toSentenceCase(inputEl.value);
+            if (cleaned !== inputEl.value) {
+                inputEl.value = cleaned;
+            }
+            if (typeof onValueChange === "function") {
+                onValueChange(inputEl.value);
+            }
+        });
+    }
+
+    /**
+     * Builds a large, high-clarity analog wall clock SVG (all 12 numerals + 60 minute ticks)
+     * and updates its hands in real time.
+     */
+    function createWallClockSvg(size = 112) {
+        const ticks = [];
+        for (let i = 0; i < 60; i++) {
+            const deg = i * 6;
+            const isHour = i % 5 === 0;
+            const isQuarter = i % 15 === 0;
+            const y1 = 9.5;
+            const y2 = isQuarter ? 17.5 : isHour ? 16 : 13;
+            const width = isQuarter ? 2.4 : isHour ? 1.8 : 0.9;
+            const color = isHour ? "#1b3a63" : "#94a3b8";
+            ticks.push(
+                `<line x1="60" y1="${y1}" x2="60" y2="${y2}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" transform="rotate(${deg} 60 60)"/>`
+            );
+        }
+
+        const numerals = [];
+        const rNum = 35.5;
+        for (let n = 1; n <= 12; n++) {
+            const rad = ((n * 30 - 90) * Math.PI) / 180;
+            const x = (60 + rNum * Math.cos(rad)).toFixed(2);
+            const y = (60 + rNum * Math.sin(rad) + 3.6).toFixed(2);
+            const weight = n % 3 === 0 ? "700" : "600";
+            numerals.push(
+                `<text x="${x}" y="${y}" text-anchor="middle" font-size="10.5" font-weight="${weight}" fill="#102033" font-family="Segoe UI, Arial, sans-serif">${n}</text>`
+            );
+        }
+
+        return `
+            <svg class="wall-clock-svg" width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="Real-time analog wall clock">
+                <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="#1b3a63" stroke-width="4"/>
+                <circle cx="60" cy="60" r="51.5" fill="none" stroke="#dce3ec" stroke-width="1"/>
+                ${ticks.join("")}
+                ${numerals.join("")}
+                <line class="wc-hour" x1="60" y1="65" x2="60" y2="33" stroke="#102033" stroke-width="3.8" stroke-linecap="round"/>
+                <line class="wc-min" x1="60" y1="67" x2="60" y2="20" stroke="#1b3a63" stroke-width="2.6" stroke-linecap="round"/>
+                <line class="wc-sec" x1="60" y1="70" x2="60" y2="16" stroke="#b91c1c" stroke-width="1.4" stroke-linecap="round"/>
+                <circle cx="60" cy="60" r="3.8" fill="#1b3a63"/>
+                <circle cx="60" cy="60" r="1.5" fill="#ffffff"/>
+            </svg>`;
+    }
+
+    function updateWallClock(containerEl, date = new Date()) {
+        if (!containerEl) return;
+        if (!containerEl.querySelector("svg")) {
+            const size = Number(containerEl.dataset.clockSize) || 112;
+            containerEl.innerHTML = createWallClockSvg(size);
+        }
+        const sec = date.getSeconds();
+        const min = date.getMinutes() + sec / 60;
+        const hr = (date.getHours() % 12) + min / 60;
+
+        const hrHand = containerEl.querySelector(".wc-hour");
+        const minHand = containerEl.querySelector(".wc-min");
+        const secHand = containerEl.querySelector(".wc-sec");
+
+        if (hrHand) hrHand.setAttribute("transform", `rotate(${(hr * 30).toFixed(2)} 60 60)`);
+        if (minHand) minHand.setAttribute("transform", `rotate(${(min * 6).toFixed(2)} 60 60)`);
+        if (secHand) secHand.setAttribute("transform", `rotate(${sec * 6} 60 60)`);
     }
 
     /**
@@ -405,9 +527,30 @@
             document.body.appendChild(container);
         }
 
+        const isAlert = type === "error" || type === "warning";
+        const isSuccess = type === "success";
         const toast = document.createElement("div");
-        toast.className = `toast toast-${type}`;
-        toast.textContent = message;
+        toast.className = `toast toast-${isAlert ? "error" : type}`;
+
+        if (isAlert) {
+            const icon = document.createElement("span");
+            icon.className = "toast-alert-icon";
+            icon.setAttribute("aria-hidden", "true");
+            icon.textContent = "!";
+            toast.appendChild(icon);
+        } else if (isSuccess) {
+            const icon = document.createElement("span");
+            icon.className = "toast-success-icon";
+            icon.setAttribute("aria-hidden", "true");
+            icon.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5L6.5 12L13 4.5" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+            toast.appendChild(icon);
+        }
+
+        const msgSpan = document.createElement("span");
+        msgSpan.className = "toast-message";
+        msgSpan.textContent = message;
+        toast.appendChild(msgSpan);
+
         container.appendChild(toast);
 
         setTimeout(() => {
@@ -436,13 +579,319 @@
         ).join("");
     }
 
+    function formatCurrentPunchTime() {
+        const d = new Date();
+        let h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, "0");
+        const ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        return `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+    }
+
+    function buildMonthAttendanceRows(month, year, savedEntries, internStartPeriod) {
+        const m = Number(month);
+        const y = Number(year);
+        const mmStr = String(m).padStart(2, "0");
+        const totalDays = getDaysInMonth(m, y);
+        const todayISO = getTodayISO();
+        const monthStartISO = `${y}-${mmStr}-01`;
+        const monthEndISO = `${y}-${mmStr}-${String(totalDays).padStart(2, "0")}`;
+        const cleanStartPeriod = internStartPeriod ? String(internStartPeriod).slice(0, 10) : "";
+
+        const savedMap = new Map();
+        let maxSavedNotStartedISO = "";
+        let earliestActiveWorkISO = "";
+
+        if (Array.isArray(savedEntries)) {
+            savedEntries.forEach((e) => {
+                if (!e || !e.isoDate) return;
+                savedMap.set(e.isoDate, e);
+                if (e.status === "Not Yet Started" && e.isoDate > maxSavedNotStartedISO) {
+                    maxSavedNotStartedISO = e.isoDate;
+                }
+                if ((e.checkIn || e.checkOut || e.status === "Day Leave" || e.status === "Medical Leave") &&
+                    (!earliestActiveWorkISO || e.isoDate < earliestActiveWorkISO)) {
+                    earliestActiveWorkISO = e.isoDate;
+                }
+            });
+        }
+
+        // Auto-detect late-month start from intern's start_period when no saved record contradicts it
+        let autoNotStartedBeforeISO = "";
+        if (cleanStartPeriod && cleanStartPeriod > monthStartISO && cleanStartPeriod <= monthEndISO) {
+            if (savedMap.size === 0 && (!earliestActiveWorkISO || cleanStartPeriod <= earliestActiveWorkISO)) {
+                autoNotStartedBeforeISO = cleanStartPeriod;
+            }
+        }
+
+        const rows = [];
+        for (let d = 1; d <= totalDays; d++) {
+            const isoDate = `${y}-${mmStr}-${String(d).padStart(2, "0")}`;
+            const displayDate = `${String(d).padStart(2, "0")}/${mmStr}/${y}`;
+            const cal = getMalaysianDayInfo(isoDate);
+            const saved = savedMap.get(isoDate) || {};
+            const isFuture = isoDate > todayISO;
+            const isToday = isoDate === todayISO;
+            const isCalendarOffDay = Boolean(cal.isPublicHoliday || cal.isWeekend);
+            const defaultCalendarDesc = cal.isPublicHoliday
+                ? toSentenceCase(cal.holidayName || "Public holiday")
+                : cal.isWeekend
+                ? toSentenceCase(cal.attendanceStatus)
+                : "";
+
+            if (isFuture) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    isToday: false,
+                    isCalendarOffDay,
+                    isPublicHoliday: cal.isPublicHoliday,
+                    isWeekend: cal.isWeekend,
+                    holidayName: cal.holidayName,
+                    calendarStatus: cal.attendanceStatus,
+                    defaultCalendarDesc,
+                    locked: true,
+                    lockReason: "future",
+                    status: "Upcoming",
+                    checkIn: "",
+                    checkOut: "",
+                    description: cal.isPublicHoliday ? toSentenceCase(`Public holiday - ${cal.holidayName}`) : "",
+                    docName: "",
+                    docPath: "",
+                    docUrl: ""
+                });
+                continue;
+            }
+
+            const hasPunchIn = Boolean(saved.checkIn);
+            const hasPunchOut = Boolean(saved.checkOut);
+            const rawSt = saved.status || "";
+
+            const shouldBeNotStarted =
+                !hasPunchIn &&
+                !hasPunchOut &&
+                (rawSt === "Not Yet Started" ||
+                    (maxSavedNotStartedISO && isoDate <= maxSavedNotStartedISO && (!earliestActiveWorkISO || isoDate < earliestActiveWorkISO)) ||
+                    (autoNotStartedBeforeISO && isoDate < autoNotStartedBeforeISO));
+
+            if (shouldBeNotStarted) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    isToday,
+                    isCalendarOffDay,
+                    isPublicHoliday: cal.isPublicHoliday,
+                    isWeekend: cal.isWeekend,
+                    holidayName: cal.holidayName,
+                    calendarStatus: cal.attendanceStatus,
+                    defaultCalendarDesc,
+                    locked: false,
+                    lockReason: null,
+                    status: "Not Yet Started",
+                    checkIn: "",
+                    checkOut: "",
+                    description: saved.description ? toSentenceCase(saved.description) : "",
+                    docName: "",
+                    docPath: "",
+                    docUrl: ""
+                });
+                continue;
+            }
+
+            if (cal.isPublicHoliday) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    isToday,
+                    isCalendarOffDay: true,
+                    isPublicHoliday: true,
+                    isWeekend: cal.isWeekend,
+                    holidayName: cal.holidayName,
+                    calendarStatus: "Public Holiday",
+                    defaultCalendarDesc,
+                    locked: true,
+                    lockReason: "holiday",
+                    status: "Public Holiday",
+                    checkIn: "",
+                    checkOut: "",
+                    description: defaultCalendarDesc,
+                    docName: "",
+                    docPath: "",
+                    docUrl: ""
+                });
+                continue;
+            }
+
+            if (cal.isWeekend) {
+                rows.push({
+                    isoDate,
+                    displayDate,
+                    dayName: cal.dayName,
+                    isToday,
+                    isCalendarOffDay: true,
+                    isPublicHoliday: false,
+                    isWeekend: true,
+                    holidayName: null,
+                    calendarStatus: cal.attendanceStatus,
+                    defaultCalendarDesc,
+                    locked: true,
+                    lockReason: "weekend",
+                    status: cal.attendanceStatus,
+                    checkIn: "",
+                    checkOut: "",
+                    description: defaultCalendarDesc,
+                    docName: "",
+                    docPath: "",
+                    docUrl: ""
+                });
+                continue;
+            }
+
+            // Weekday (Mon-Fri, non-Public Holiday, <= today)
+            let status = "";
+            if (hasPunchIn || hasPunchOut) {
+                status = "Work Day";
+            } else if (rawSt === "Day Leave" || rawSt === "Take Leave") {
+                status = "Day Leave";
+            } else if (rawSt === "Medical Leave") {
+                status = "Medical Leave";
+            }
+
+            const isLeave = status === "Day Leave" || status === "Medical Leave";
+
+            rows.push({
+                isoDate,
+                displayDate,
+                dayName: cal.dayName,
+                isToday,
+                isCalendarOffDay: false,
+                isPublicHoliday: false,
+                isWeekend: false,
+                holidayName: null,
+                calendarStatus: "Work Day",
+                defaultCalendarDesc: "",
+                locked: !isToday && Boolean(hasPunchIn && hasPunchOut),
+                lockReason: !isToday && Boolean(hasPunchIn && hasPunchOut) ? "workday_complete" : null,
+                status,
+                checkIn: hasPunchIn ? saved.checkIn : "",
+                checkOut: hasPunchOut ? saved.checkOut : "",
+                description: saved.description ? toSentenceCase(saved.description) : "",
+                docName: isLeave ? (saved.docName || "") : "",
+                docPath: isLeave ? (saved.docPath || "") : "",
+                docUrl: isLeave ? (saved.docUrl || "") : ""
+            });
+        }
+
+        return rows;
+    }
+
+    function computeAttendanceEntitlement(rows, basicSalary, totalMonthDays) {
+        let workDays = 0;
+        let inProgressDays = 0;
+        let calendarOffDays = 0;
+        let dayLeaveCount = 0;
+        let medicalLeaveCount = 0;
+        let notStartedDays = 0;
+        let absentDays = 0;
+
+        rows.forEach((r) => {
+            if (r.lockReason === "future") return;
+            if (r.status === "Not Yet Started") {
+                notStartedDays += 1;
+                return;
+            }
+            if (r.lockReason === "holiday" || r.lockReason === "weekend" ||
+                r.status === "Public Holiday" || r.status === "Off Day (Saturday)" || r.status === "Rest Day (Sunday)") {
+                calendarOffDays += 1;
+                return;
+            }
+            if (r.status === "Work Day") {
+                if (r.checkIn && r.checkOut) {
+                    workDays += 1;
+                } else {
+                    inProgressDays += 1;
+                }
+            } else if (r.status === "Day Leave") {
+                dayLeaveCount += 1;
+            } else if (r.status === "Medical Leave") {
+                medicalLeaveCount += 1;
+            } else {
+                absentDays += 1;
+            }
+        });
+
+        const entitledCalendarDays = workDays > 0 ? calendarOffDays : 0;
+        const entitledDays = Math.min(workDays + entitledCalendarDays, totalMonthDays);
+        const salary = Math.max(0, Number(basicSalary) || 0);
+        const amount =
+            entitledDays === totalMonthDays
+                ? round2(salary)
+                : round2((salary * entitledDays) / totalMonthDays);
+
+        return {
+            entitledDays,
+            workDays,
+            inProgressDays,
+            entitledCalendarDays,
+            dayLeaveCount,
+            medicalLeaveCount,
+            notStartedDays,
+            absentDays,
+            amount
+        };
+    }
+
+    function serializeMonthAttendanceRows(rows) {
+        return rows
+            .filter((r) => r.lockReason !== "future")
+            .map((r) => {
+                const isLeave = r.status === "Day Leave" || r.status === "Medical Leave";
+                return {
+                    isoDate: r.isoDate,
+                    displayDate: r.displayDate,
+                    dayName: r.dayName,
+                    status: r.status || "",
+                    checkIn: r.checkIn || "",
+                    checkOut: r.checkOut || "",
+                    description: toSentenceCase(r.description || ""),
+                    docName: isLeave ? (r.docName || "") : "",
+                    docPath: isLeave ? (r.docPath || "") : "",
+                    docUrl: isLeave ? (r.docUrl || "") : ""
+                };
+            });
+    }
+
+    // Global CSP-safe navigation handler (replaces inline onclick="history.back()")
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll("[data-history-back]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = "main.html";
+                }
+            });
+        });
+    });
+
     window.AppUtils = {
         MONTHS,
         escapeHtml,
         toSentenceCase,
+        liveSentenceCase,
+        wireLiveSentenceCase,
+        createWallClockSvg,
+        updateWallClock,
         formatVehicleTypeLabel,
         getPublicHolidayName,
         getMalaysianDayInfo,
+        formatCurrentPunchTime,
+        buildMonthAttendanceRows,
+        computeAttendanceEntitlement,
+        serializeMonthAttendanceRows,
         formatCurrency,
         round2,
         formatDateMY,

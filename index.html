@@ -9,7 +9,33 @@
 </head>
 
 <body class="login-page">
-    <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 460px; width: 100%;">
+    <div class="login-bg-waves" aria-hidden="true">
+        <div class="login-wave-top">
+            <svg class="wave-track wave-top-1" viewBox="0 0 2880 220" preserveAspectRatio="none">
+                <path d="M0,0 L2880,0 L2880,120 C2520,195 1800,45 1440,120 C1080,195 360,45 0,120 Z"></path>
+            </svg>
+            <svg class="wave-track wave-top-2" viewBox="0 0 2880 220" preserveAspectRatio="none">
+                <path d="M0,0 L2880,0 L2880,95 C2460,30 1860,160 1440,95 C1020,30 420,160 0,95 Z"></path>
+            </svg>
+        </div>
+
+        <div class="login-wave-bottom">
+            <svg class="wave-track wave-btm-1" viewBox="0 0 2880 320" preserveAspectRatio="none">
+                <path d="M0,150 C360,60 1080,240 1440,150 C1800,60 2520,240 2880,150 L2880,320 L0,320 Z"></path>
+            </svg>
+            <svg class="wave-track wave-btm-2" viewBox="0 0 2880 320" preserveAspectRatio="none">
+                <path d="M0,175 C420,255 1020,95 1440,175 C1860,255 2460,95 2880,175 L2880,320 L0,320 Z"></path>
+            </svg>
+            <svg class="wave-track wave-btm-3" viewBox="0 0 2880 320" preserveAspectRatio="none">
+                <path d="M0,205 C360,135 1080,275 1440,205 C1800,135 2520,275 2880,205 L2880,320 L0,320 Z"></path>
+            </svg>
+            <svg class="wave-track wave-btm-4" viewBox="0 0 2880 320" preserveAspectRatio="none">
+                <path d="M0,240 C480,290 960,190 1440,240 C1920,290 2400,190 2880,240 L2880,320 L0,320 Z"></path>
+            </svg>
+        </div>
+    </div>
+
+    <div id="supabaseNotice" class="config-banner" style="display: none; max-width: 460px; width: 100%; position: relative; z-index: 2;">
         <span>Supabase is not configured yet. Configure your project URL &amp; Anon Key to sign in.</span>
         <button type="button" class="btn btn-primary btn-sm" id="btnOpenSetupBanner">Configure</button>
     </div>
@@ -19,11 +45,11 @@
         <form id="loginForm" autocomplete="off">
             <div class="login-form-group">
                 <label for="loginName">Name</label>
-                <input type="text" id="loginName" placeholder="Enter your Name as Per IC" required>
+                <input type="text" id="loginName" placeholder="Enter your Name as Per IC" maxlength="120" required>
             </div>
             <div class="login-form-group">
                 <label for="loginIc">IC Number (e.g. 123456-12-3456)</label>
-                <input type="text" id="loginIc" placeholder="Enter your IC Number" required>
+                <input type="text" id="loginIc" placeholder="Enter your IC Number" maxlength="24" required>
             </div>
             <button type="submit" class="btn-login-proceed" id="btnProceed">Proceed</button>
         </form>

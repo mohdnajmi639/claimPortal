@@ -1,16 +1,18 @@
 /**
  * Vercel Serverless Function: /api/config
- * Exposes the PUBLIC Supabase URL and anon/publishable key from Vercel
- * Environment Variables so the static frontend needs no hardcoded values.
- *
- * Safety: this endpoint is readable by anyone, so it refuses to return a
- * Supabase secret / service_role key (which bypasses Row Level Security).
+ * Protected by Web Application Firewall (WAF), per-IP DDoS Rate Limiting,
+ * Cross-Site Request Blocking, and strict secret/service_role key rejection.
  */
+const {
+    checkRateLimit,
+    applySecurityHeaders,
+    inspectWafRequest
+} = require("./_firewall.js");
+
 function isPrivilegedKey(key) {
     if (!key) return false;
     if (key.startsWith("sb_secret_")) return true;
 
-    // Legacy JWT keys: check the "role" claim in the payload
     const parts = key.split(".");
     if (parts.length === 3) {
         try {
@@ -24,12 +26,25 @@ function isPrivilegedKey(key) {
 }
 
 module.exports = function handler(req, res) {
+    applySecurityHeaders(req, res);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store, max-age=0");
 
-    if (req.method && req.method !== "GET" && req.method !== "HEAD") {
-        res.setHeader("Allow", "GET, HEAD");
-        res.status(405).json({ error: "Method not allowed" });
+    // 1. L7 DDoS / API Flood Rate Limiter
+    const rl = checkRateLimit(req, "api");
+    if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        res.status(429).json({ error: "Too many requests. Please try again shortly." });
+        return;
+    }
+
+    // 2. WAF & Cross-Site Origin Inspection
+    const waf = inspectWafRequest(req, { isApi: true });
+    if (waf.blocked) {
+        if (waf.status === 405) {
+            res.setHeader("Allow", "GET, HEAD");
+        }
+        res.status(waf.status).json({ error: waf.message });
         return;
     }
 

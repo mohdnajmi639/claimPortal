@@ -7,21 +7,117 @@
  */
 (function () {
     const SESSION_KEY = "claimPortal_user_session";
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;      // 30 minutes inactivity timeout
+    const MAX_SESSION_AGE_MS = 8 * 60 * 60 * 1000; // 8 hours maximum session lifetime
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const VALID_ROLES = new Set(["intern", "manager", "finance", "approver", "admin"]);
+
+    // Anti-clickjacking frame-busting defense
+    if (window.top !== window.self) {
+        try {
+            window.top.location = window.self.location;
+        } catch (_) {
+            document.documentElement.style.display = "none";
+        }
+    }
+
+    function isValidProfileShape(obj) {
+        return Boolean(
+            obj &&
+            typeof obj === "object" &&
+            typeof obj.id === "string" &&
+            UUID_RE.test(obj.id) &&
+            typeof obj.full_name === "string" &&
+            VALID_ROLES.has(obj.role)
+        );
+    }
 
     function getSession() {
         try {
             const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
-            return raw ? JSON.parse(raw) : null;
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!isValidProfileShape(parsed)) {
+                clearSession();
+                return null;
+            }
+
+            const now = Date.now();
+            const loginAt = Number(parsed._loginAt) || now;
+            const lastActiveAt = Number(parsed._lastActiveAt) || now;
+
+            if (now - loginAt > MAX_SESSION_AGE_MS || now - lastActiveAt > IDLE_TIMEOUT_MS) {
+                clearSession();
+                return null;
+            }
+
+            if (!parsed._loginAt || !parsed._lastActiveAt) {
+                parsed._loginAt = loginAt;
+                parsed._lastActiveAt = now;
+                const json = JSON.stringify(parsed);
+                sessionStorage.setItem(SESSION_KEY, json);
+                localStorage.setItem(SESSION_KEY, json);
+            }
+
+            return parsed;
         } catch (e) {
+            clearSession();
             return null;
         }
     }
 
     function setSession(userProfile) {
-        const json = JSON.stringify(userProfile);
+        if (!isValidProfileShape(userProfile)) return;
+        const now = Date.now();
+        let existingLoginAt = now;
+        try {
+            const prevRaw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+            if (prevRaw) {
+                const prev = JSON.parse(prevRaw);
+                if (prev && prev.id === userProfile.id && Number(prev._loginAt)) {
+                    existingLoginAt = Number(prev._loginAt);
+                }
+            }
+        } catch (_) {}
+
+        const payload = {
+            ...userProfile,
+            _loginAt: existingLoginAt,
+            _lastActiveAt: now
+        };
+        const json = JSON.stringify(payload);
         sessionStorage.setItem(SESSION_KEY, json);
         localStorage.setItem(SESSION_KEY, json);
     }
+
+    function touchActivity() {
+        try {
+            const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (!isValidProfileShape(parsed)) return;
+            const now = Date.now();
+            if (now - (Number(parsed._lastActiveAt) || 0) < 30000) return;
+            parsed._lastActiveAt = now;
+            const json = JSON.stringify(parsed);
+            sessionStorage.setItem(SESSION_KEY, json);
+            localStorage.setItem(SESSION_KEY, json);
+        } catch (_) {}
+    }
+
+    // Monitor user activity and auto-logout unattended sessions
+    ["click", "keydown", "mousemove", "touchstart"].forEach((evt) => {
+        window.addEventListener(evt, touchActivity, { passive: true });
+    });
+
+    setInterval(() => {
+        const path = (window.location.pathname || "").toLowerCase();
+        if (path.endsWith("/index.html") || path === "/" || path === "") return;
+        const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+        if (raw && !getSession()) {
+            window.location.href = "index.html";
+        }
+    }, 30000);
 
     function clearSession() {
         sessionStorage.removeItem(SESSION_KEY);

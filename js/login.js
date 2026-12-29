@@ -35,13 +35,58 @@
         }
     }
 
+    const LOGIN_GUARD_KEY = "claimPortal_login_guard";
+    const MAX_CLIENT_FAILS = 5;
+    const CLIENT_LOCKOUT_MS = 60 * 1000;
+
+    function getLoginGuard() {
+        try {
+            const raw = sessionStorage.getItem(LOGIN_GUARD_KEY);
+            return raw ? JSON.parse(raw) : { fails: 0, lockedUntil: 0 };
+        } catch (_) {
+            return { fails: 0, lockedUntil: 0 };
+        }
+    }
+
+    function recordClientLoginFailure() {
+        const guard = getLoginGuard();
+        guard.fails = (Number(guard.fails) || 0) + 1;
+        if (guard.fails >= MAX_CLIENT_FAILS) {
+            guard.lockedUntil = Date.now() + CLIENT_LOCKOUT_MS;
+            guard.fails = 0;
+        }
+        try {
+            sessionStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(guard));
+        } catch (_) {}
+        return guard;
+    }
+
+    function clearClientLoginFailures() {
+        try {
+            sessionStorage.removeItem(LOGIN_GUARD_KEY);
+        } catch (_) {}
+    }
+
     async function handleLogin(e) {
         e.preventDefault();
+
+        const guard = getLoginGuard();
+        if (guard.lockedUntil && guard.lockedUntil > Date.now()) {
+            const waitSec = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
+            showToast(`Too many failed login attempts. Please wait ${waitSec} seconds before retrying.`, "error");
+            return;
+        }
+
         const name = document.getElementById("loginName").value.trim();
         const ic = document.getElementById("loginIc").value.trim();
 
         if (!name || !ic) {
             showToast("Please enter both your Name and IC Number.", "warning");
+            return;
+        }
+
+        if (name.length > 120 || ic.length > 24) {
+            showToast("Entered Name or IC Number exceeds the maximum allowed length.", "error");
             return;
         }
 
@@ -71,10 +116,16 @@
 
             const profile = Array.isArray(data) ? data[0] : data;
             if (!profile) {
-                showToast("No matching record found. Please check your Name and IC Number.", "error");
+                const updatedGuard = recordClientLoginFailure();
+                if (updatedGuard.lockedUntil && updatedGuard.lockedUntil > Date.now()) {
+                    showToast("Too many failed login attempts. Login is paused for 60 seconds.", "error");
+                } else {
+                    showToast("No matching record found. Please check your Name and IC Number.", "error");
+                }
                 return;
             }
 
+            clearClientLoginFailures();
             window.AppAuth.setSession(profile);
             window.location.href = "main.html";
         } catch (err) {

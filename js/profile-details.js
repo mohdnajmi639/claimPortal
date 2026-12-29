@@ -23,41 +23,6 @@
         return "-";
     }
 
-    function gpsLink(gps, prefix) {
-        if (!gps || !gps.available || !gps.lat || !gps.lng) return "";
-        const url = `https://www.google.com/maps?q=${encodeURIComponent(`${gps.lat},${gps.lng}`)}`;
-        return ` <a href="${url}" target="_blank" rel="noopener">[${prefix} GPS]</a>`;
-    }
-
-    function renderAttendanceProofCell(e) {
-        if (e.punchMode === "manager_verified") {
-            return `Verified by Manager${e.verifiedBy ? ` (${escapeHtml(e.verifiedBy)})` : ""}${e.mcDocUrl ? ` <a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">[Proof]</a>` : ""}`;
-        }
-        if (e.status === "Missed Punch") {
-            return `Pending manager verification${e.mcDocUrl ? ` <a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">[Proof]</a>` : ""}`;
-        }
-        if (e.status === "Rejected Missed Punch") {
-            return "Rejected by Manager (Unpaid)";
-        }
-        if (e.status === "Medical Leave") {
-            if (e.mcDocUrl) {
-                return `<a href="${escapeHtml(e.mcDocUrl)}" target="_blank" rel="noopener">MC: ${escapeHtml(e.mcDocName || "View MC")}</a>`;
-            }
-            return escapeHtml(e.mcDocName ? `MC: ${e.mcDocName}` : "-");
-        }
-        if (e.checkIn || e.checkOut) {
-            const hrs = e.checkInIso && e.checkOutIso
-                ? ((new Date(e.checkOutIso) - new Date(e.checkInIso)) / 3600000)
-                : null;
-            const hrsTxt = hrs !== null && !isNaN(hrs) ? ` (${hrs.toFixed(2)}h)` : "";
-            return `Live: ${escapeHtml(e.checkIn || "--:--")} – ${escapeHtml(e.checkOut || "--:--")}${hrsTxt}${gpsLink(e.gpsIn, "In")}${gpsLink(e.gpsOut, "Out")}`;
-        }
-        if (e.punchMode === "calendar") {
-            return "Auto Calendar";
-        }
-        return "-";
-    }
-
     function renderReimbursementSection(items) {
         const container = document.getElementById("dtReimbContainer");
         if (!items || items.length === 0) {
@@ -290,48 +255,70 @@
         const entries = dailyItems && dailyItems[0] && Array.isArray(dailyItems[0].timesheet_entries)
             ? dailyItems[0].timesheet_entries
             : [];
-        const hasAny = entries.some((e) => e && (e.status || e.description));
+        const hasAny = entries.length > 0;
 
         if (!hasAny) {
             container.innerHTML = `<div class="empty-row">- no attendance details -</div>`;
             return;
         }
 
-        const entitledSet = new Set(["Work Day", "Off Day (Saturday)", "Rest Day (Sunday)", "Public Holiday"]);
-        let entitledCount = 0;
+        const calSet = new Set(["Off Day (Saturday)", "Rest Day (Sunday)", "Public Holiday"]);
+        let workCount = 0;
+        let calCount = 0;
         let leaveCount = 0;
+        let notStartedCount = 0;
+        let absentCount = 0;
 
         entries.forEach((e) => {
-            if (!e.status) return;
-            if (entitledSet.has(e.status)) entitledCount += 1;
-            else leaveCount += 1;
+            if (!e) return;
+            const st = e.status === "Take Leave" ? "Day Leave" : (e.status || "");
+            if (st === "Not Yet Started") {
+                notStartedCount += 1;
+            } else if (calSet.has(st)) {
+                calCount += 1;
+            } else if (st === "Work Day" && e.checkIn && e.checkOut) {
+                workCount += 1;
+            } else if (st === "Day Leave" || st === "Medical Leave") {
+                leaveCount += 1;
+            } else if (!st) {
+                absentCount += 1;
+            }
         });
+        const entitledCount = workCount > 0 ? workCount + calCount : 0;
 
         container.innerHTML = `
             <div style="margin-bottom: 8px; font-size: 12px; color: #374151;">
-                <strong>Summary:</strong> Verified Entitled Days (Work Day / Off Day / Rest Day / Public Holiday): <strong>${entitledCount}</strong> | Day / Medical Leave: <strong>${leaveCount}</strong>
+                <strong>Summary:</strong> Work Days: <strong>${workCount}</strong> | Entitled Days (incl. Weekend/PH): <strong>${entitledCount}</strong> | Day / Medical Leave: <strong>${leaveCount}</strong>${notStartedCount > 0 ? ` | Not Yet Started: <strong>${notStartedCount}</strong>` : ""} | Absent: <strong>${absentCount}</strong>
             </div>
             <div class="table-scroll">
                 <table class="data-table detail-table">
                     <thead>
                         <tr>
-                            <th style="width: 95px;">Date</th>
-                            <th style="width: 55px;">Day</th>
+                            <th style="width: 92px;">Date</th>
+                            <th style="width: 52px;">Day</th>
                             <th style="width: 155px;">Status</th>
-                            <th style="width: 190px;">Check-In / Out &amp; Proof</th>
-                            <th>Daily Work Log / Leave Reason</th>
+                            <th style="width: 85px;">Time In</th>
+                            <th style="width: 85px;">Time Out</th>
+                            <th>Daily Job Description / Remarks</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${entries.map((e) => {
-                            const statusLabel = e.status === "Take Leave" ? "Day Leave" : (e.status || "-");
+                            const statusLabel = e.status === "Take Leave" ? "Day Leave" : (e.status || "Absent");
+                            const descText = escapeHtml(toSentenceCase(e.description) || "-");
+                            const docHtml = e.docUrl
+                                ? ` &mdash; <a href="${escapeHtml(e.docUrl)}" target="_blank" rel="noopener">Attachment: ${escapeHtml(e.docName || "View file")}</a>`
+                                : e.docName
+                                ? ` (${escapeHtml(e.docName)})`
+                                : "";
                             return `
                                 <tr>
                                     <td>${escapeHtml(e.displayDate || formatDateMY(e.isoDate))}</td>
                                     <td>${escapeHtml(e.dayName || "-")}</td>
                                     <td>${escapeHtml(statusLabel)}</td>
-                                    <td>${renderAttendanceProofCell(e)}</td>
-                                    <td>${escapeHtml(toSentenceCase(e.description) || "-")}</td>
+                                    <td class="text-center">${escapeHtml(e.checkIn || "-")}</td>
+                                    <td class="text-center">${escapeHtml(e.checkOut || "-")}</td>
+                                    <td>${descText}${docHtml}</td>
                                 </tr>`;
                         }).join("")}
                     </tbody>

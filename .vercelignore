@@ -1,9 +1,12 @@
-# Keep database scripts and docs out of the public deployment
-# (they contain sample names / IC numbers and are not needed at runtime)
+# Keep database scripts, local server scripts, and docs out of the public deployment
 supabase
 README.md
 .env
 .env.*
 .git
+.vscode
+.htaccess
 dev-server.js
 .env.example
+package.json
+package-lock.json

@@ -109,10 +109,10 @@
 
                 <div class="step-notes-box">
                     <div class="notes-title">Notes :</div>
-                    <p>Step 2: Click on each tab that you wish to claim.</p>
-                    <p>Step 3: Go to "To Approve/ Print" tab, click on the "Send for Approval/Print" button. Once you click on the button, system will pop up a screen for you to print.</p>
-                    <p>Step 4: Submit your printed form and attached with your supporting documents to your Secretary/ Manager. <strong><em>(Tips : All reimbursable claims must be supported with official receipt. If you forgot to print out the claim, you may go to My Claim Profile to Print.)</em></strong></p>
-                    <p>Step 5: Click "Exit" to return to Main Menu.</p>
+                    <p>Step 2: Complete each applicable claim tab (<em>Reimbursement</em>, <em>Daily</em>, <em>Overtime</em>, and <em>Mileage</em>) and click <strong>Save</strong> on each tab to save your progress.</p>
+                    <p>Step 3: Go to the "To Approve/Print" tab, review your summary totals, and click <strong>Send for Approval/Print</strong> to submit and open the printable claim form.</p>
+                    <p>Step 4: Submit your printed form together with your original supporting receipts to your Approval Manager. <strong><em>(Tip: All reimbursement, parking, toll, and public transport claims require official receipts. You can reprint anytime from My Claims Profile.)</em></strong></p>
+                    <p>Step 5: Click "Exit" to return to Main Index.</p>
                 </div>
             </div>
 
@@ -168,30 +168,39 @@
             <div class="tab-panel" id="panel-daily" style="display: none;">
                 <h2 class="section-subheading">Daily Claims</h2>
                 <div class="daily-layout">
-                    <div class="daily-claim-box">
-                        <div class="daily-box-header">
-                            <span>Day Type</span>
-                            <span>Day</span>
+                    <div>
+                        <div class="daily-claim-box">
+                            <div class="daily-box-header">
+                                <span>Day Type</span>
+                                <span>Day</span>
+                            </div>
+                            <div class="daily-form-row">
+                                <label for="dailyBasicAllowance">Basic Allowance</label>
+                                <input type="text" id="dailyBasicAllowance" class="readonly-light text-right" readonly>
+                            </div>
+                            <div class="daily-form-row">
+                                <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
+                                <input type="number" id="dailyEntitledDays" class="readonly-light text-right" min="0" step="0.5" placeholder="0" readonly title="Automatically computed from verified attendance records">
+                            </div>
+                            <div class="daily-form-row">
+                                <label for="dailyTotalMonthDays">Total Day of the Month</label>
+                                <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
+                            </div>
+                            <div class="daily-form-row" style="margin-top: 18px;">
+                                <label>Total Salary Allowance</label>
+                                <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
+                            </div>
+                            <div class="center-actions" style="margin-top: 18px;">
+                                <button type="button" class="btn btn-primary" id="btnDailySubmit">Save</button>
+                                <button type="button" class="btn btn-danger" id="btnDailyReset">Reset</button>
+                            </div>
                         </div>
-                        <div class="daily-form-row">
-                            <label for="dailyBasicAllowance">Basic Allowance</label>
-                            <input type="text" id="dailyBasicAllowance" class="readonly-light text-right" readonly>
-                        </div>
-                        <div class="daily-form-row">
-                            <label for="dailyEntitledDays">Daily Entitled Salary Payment</label>
-                            <input type="number" id="dailyEntitledDays" class="readonly-light text-right" min="0" step="0.5" placeholder="0" readonly title="Automatically computed from verified attendance records">
-                        </div>
-                        <div class="daily-form-row">
-                            <label for="dailyTotalMonthDays">Total Day of the Month</label>
-                            <input type="text" id="dailyTotalMonthDays" class="readonly-light text-right" readonly>
-                        </div>
-                        <div class="daily-form-row" style="margin-top: 18px;">
-                            <label>Total Salary Allowance</label>
-                            <div class="daily-total-underline" id="dailyTotalAllowance">RM 0.00</div>
-                        </div>
-                        <div class="center-actions" style="margin-top: 18px;">
-                            <button type="button" class="btn btn-primary" id="btnDailySubmit">Submit</button>
-                            <button type="button" class="btn btn-danger" id="btnDailyDelete" style="display: none;">Delete</button>
+
+                        <div class="notes-block" style="margin-top: 10px;">
+                            <div class="note-item">
+                                <span class="info-badge">i</span>
+                                <span><strong>Note:</strong> Please click <strong>Save</strong> to save your progress each time you key in or update your attendance status, remarks, or leave attachments.</span>
+                            </div>
                         </div>
                     </div>
 
@@ -208,18 +217,27 @@
 
                         <div class="attendance-punch-bar" id="attendancePunchBar" style="display: none;">
                             <div class="attendance-punch-info">
-                                <span class="attendance-punch-title" id="attendancePunchDate">Today: -</span>
-                                <span class="attendance-punch-clock" id="attendanceLiveClock">--:--:--</span>
-                                <span class="attendance-punch-status" id="attendanceTodayState">Not clocked in</span>
+                                <div id="attendanceWallClock" class="wall-clock-box" data-clock-size="104"></div>
+                                <div>
+                                    <div>
+                                        <span class="attendance-punch-title" id="attendancePunchDate">Today: -</span>
+                                        &nbsp;&bull;&nbsp;
+                                        <span class="attendance-punch-clock" id="attendanceLiveClock">--:--:--</span>
+                                    </div>
+                                    <div class="attendance-punch-status" id="attendanceTodayState">Status: Absent</div>
+                                </div>
                             </div>
                             <div class="attendance-punch-actions">
-                                <button type="button" class="btn btn-primary btn-sm" id="btnClockIn">Clock In</button>
-                                <button type="button" class="btn btn-secondary btn-sm" id="btnClockOut">Clock Out</button>
+                                <input type="text" id="attendancePunchDesc" placeholder="Write today's daily job description to Punch Out..." style="display: none; width: 100%;">
+                                <div class="attendance-punch-btn-row">
+                                    <button type="button" class="btn btn-primary btn-sm" id="btnClockIn">Punch In</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="btnClockOut">Punch Out</button>
+                                </div>
                             </div>
                         </div>
 
                         <div style="margin-bottom: 8px; font-size: 12px;">
-                            <span id="dailyTsSummaryText">Verified Entitled Days: <strong>0</strong></span>
+                            <span id="dailyTsSummaryText">Entitled Days: <strong>0</strong></span>
                         </div>
 
                         <div class="daily-timesheet-scroll">
@@ -229,8 +247,9 @@
                                         <th style="width: 88px;">Date</th>
                                         <th style="width: 46px;">Day</th>
                                         <th style="width: 150px;">Status</th>
-                                        <th style="width: 195px;">Check-In / Out &amp; Proof</th>
-                                        <th>Daily Work Log / Leave Reason</th>
+                                        <th style="width: 84px;">Time In</th>
+                                        <th style="width: 84px;">Time Out</th>
+                                        <th>Daily Job Description / Remarks</th>
                                     </tr>
                                 </thead>
                                 <tbody id="dailyTimesheetBody"></tbody>
@@ -380,15 +399,16 @@
                     </div>
                 </div>
                 <div class="center-actions">
-                    <button type="button" class="btn btn-primary" id="btnMileageClear">Clear</button>
+                    <button type="button" class="btn btn-danger" id="btnMileageClear">Clear</button>
                 </div>
             </div>
 
             <!-- TAB 5: To Approve/Print (Claims Summary) -->
             <div class="tab-panel" id="panel-summary" style="display: none;">
                 <h2 class="section-subheading">Claims Summary</h2>
-                <div id="overdueWarningBanner" class="config-banner" style="display: none; max-width: 540px; margin: 0 auto 12px;">
-                    <span><strong>Overdue Claim Notice:</strong> Claims overdue more than 3 months strictly cannot be sent for approval.</span>
+                <div id="overdueWarningBanner" class="error-banner" style="display: none; max-width: 540px; margin: 0 auto 12px;">
+                    <span class="error-banner-icon" aria-hidden="true">!</span>
+                    <span><strong>Overdue Claim Notice:</strong> This claim is more than 3 months overdue and cannot be submitted for approval.</span>
                 </div>
                 <div class="summary-table-box">
                     <table>
@@ -423,10 +443,10 @@
                     <div class="note-item"><span class="info-badge">i</span><span>All reimbursement claims must be supported by clear and legible official receipts.</span></div>
                     <div class="note-item"><span class="info-badge">i</span><span>The Approval Manager approving the claim is responsible for verifying and confirming the accuracy of the claimed amount, followed by Finance Staff approval.</span></div>
                     <div class="note-item"><span class="info-badge">i</span><span>The Finance Department will validate only the figures based on the attached supporting documents and will not be responsible for verifying the correctness of the amount approved.</span></div>
-                    <div class="note-item"><span class="info-badge">i</span><span>Claims overdue more than 3 months strictly not allow to send for Approval.</span></div>
-                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span></div>
-                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet with error - Reimburse on 30th/31st</span></div>
-                    <div class="note-item"><span class="info-badge">i</span><span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Claims more than 3 months overdue cannot be submitted for approval.</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved claim &amp; attendance log without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delayed)</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved claim &amp; attendance log with error - Reimburse on 30th/31st</span></div>
+                    <div class="note-item"><span class="info-badge">i</span><span>Approved claim &amp; attendance log submitted After 5th - Reimburse on 30th/31st</span></div>
                 </div>
 
                 <div class="center-actions">

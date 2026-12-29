@@ -14,6 +14,56 @@
         </div>
 
         <div class="card">
+            <div class="index-section intern-only-menu" id="dailyPunchSection">
+                <div class="index-section-header">
+                    <span>Daily Attendance</span>
+                </div>
+                <div style="padding: 14px 16px;">
+                    <div class="main-punch-top">
+                        <div class="main-punch-clock-group">
+                            <div id="mainWallClock" class="wall-clock-box" data-clock-size="124"></div>
+                            <div>
+                                <div class="main-punch-digital" id="mainPunchClock">--:--:--</div>
+                                <div style="font-size: 13px; margin-top: 2px;">
+                                    <strong id="mainPunchDateLabel">Today: -</strong>
+                                    <span style="margin-left: 8px; color: #475569;" id="mainPunchDayStatus">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="font-size: 12.5px; font-variant-numeric: tabular-nums;">
+                            Time In: <strong id="mainPunchInVal">--:--</strong>
+                            &nbsp;|&nbsp;
+                            Time Out: <strong id="mainPunchOutVal">--:--</strong>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <select id="mainTodayMode" style="width: 165px;">
+                            <option value="Work Day">Work Day</option>
+                            <option value="Day Leave">Day Leave</option>
+                            <option value="Medical Leave">Medical Leave</option>
+                            <option value="Not Yet Started">Not Yet Started</option>
+                        </select>
+                        <input type="text" id="mainPunchDesc" placeholder="Enter today's daily job description..." style="flex: 1; min-width: 220px;">
+                        <div style="display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                            <button type="button" class="btn btn-primary btn-sm" id="btnMainPunchIn">Punch In</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btnMainPunchOut">Punch Out</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btnMainSaveLeave" style="display: none;">Save Leave</button>
+                        </div>
+                    </div>
+
+                    <div class="leave-attach-bar" id="mainLeaveAttachRow" style="display: none;">
+                        <span>Supporting File / Image (optional):</span>
+                        <input type="file" id="mainLeaveFile" accept=".pdf,.png,.jpg,.jpeg,.webp">
+                        <span id="mainLeaveSavedDoc"></span>
+                    </div>
+
+                    <div id="mainPunchHint" style="margin-top: 8px; font-size: 11.5px; color: #64748b;">
+                        Punch In when starting work and Punch Out before leaving. Your daily job description and punches sync automatically to Daily Claims.
+                    </div>
+                </div>
+            </div>
+
             <div class="index-section">
                 <div class="index-section-header">Common Functions</div>
                 <ul class="index-list" id="commonFunctionsList">
@@ -49,15 +99,15 @@
                 </div>
                 <div class="note-item">
                     <span class="info-badge">i</span>
-                    <span>Approved timesheet without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delay)</span>
+                    <span>Approved claim &amp; attendance log without error submitted Before 5th - Reimburse on 10th (Weekend &amp; PH payment will be delayed)</span>
                 </div>
                 <div class="note-item">
                     <span class="info-badge">i</span>
-                    <span>Approved timesheet with error - Reimburse on 30th/31st</span>
+                    <span>Approved claim &amp; attendance log with error - Reimburse on 30th/31st</span>
                 </div>
                 <div class="note-item">
                     <span class="info-badge">i</span>
-                    <span>Approved timesheet submitted After 5th - Reimburse on 30th/31st</span>
+                    <span>Approved claim &amp; attendance log submitted After 5th - Reimburse on 30th/31st</span>
                 </div>
             </div>
         </div>
@@ -71,18 +121,33 @@
                 <button type="button" class="modal-close-btn" data-close-modal="userGuideModal">&times;</button>
             </div>
             <div class="modal-body" id="userGuideBody" style="line-height: 1.6;">
-                <h4 style="margin-top: 0; color: #0369a1;">How to Submit Monthly Intern Claims</h4>
-                <ol style="padding-left: 18px;">
-                    <li><strong>Step 1 — Select Claim Month &amp; Year:</strong> Go to <em>Apply Claims</em>, verify your Bank Name and Bank Account Number, select the Month and Year, then click <strong>Yes</strong>.</li>
-                    <li><strong>Step 2 — Enter Claim Details:</strong> Fill in each applicable tab (<em>Reimbursement Claims</em>, <em>Daily Claims</em>, <em>Overtime Claims</em>, and <em>Mileage Claims</em>) and attach clear official receipts / approved timesheet.</li>
+                <h4 style="margin-top: 0; color: var(--text-link);">1. Daily Attendance (Punch In &amp; Punch Out)</h4>
+                <ul style="padding-left: 18px; margin-bottom: 14px;">
+                    <li><strong>Punch In &amp; Punch Out:</strong> On working days, click <strong>Punch In</strong> (on Main Index or in <em>Apply Claims &rarr; Daily Claims</em>) when starting work. Before leaving, write your <strong>Daily Job Description</strong> and click <strong>Punch Out</strong>. Weekends and Malaysian Public Holidays are detected automatically, while unpunched working days are marked as <strong>Absent</strong>.</li>
+                    <li><strong>Day Leave &amp; Medical Leave:</strong> Select <strong>Day Leave</strong> or <strong>Medical Leave</strong>, enter your leave reason, optionally attach a supporting file or image (such as an MC or leave slip), and save.</li>
+                    <li><strong>Joined Mid-Month (Not Yet Started):</strong> Dates prior to your internship start date (or selecting <strong>Not Yet Started</strong> on a date) automatically mark that date and all earlier dates in the month as <strong>Not Yet Started</strong> so they are excluded without counting as Absent.</li>
+                </ul>
+
+                <h4 style="margin-top: 0; color: var(--text-link);">2. How to Apply &amp; Submit Monthly Claims</h4>
+                <ol style="padding-left: 18px; margin-bottom: 14px;">
+                    <li><strong>Step 1 — Select Claim Month &amp; Year:</strong> Go to <em>Apply Claims</em>, verify your Bank Name and Bank Account Number, choose the Month and Year, and click <strong>Yes</strong>.</li>
+                    <li><strong>Step 2 — Fill In Applicable Claim Tabs:</strong>
+                        <ul style="padding-left: 18px; margin-top: 4px;">
+                            <li><em>Reimbursement Claims:</em> Enter the date, type (<em>Handphone charges</em> once per month with HP Operator, or <em>Medical Fees</em>), description, and amount, attach an official receipt, and click <strong>Save</strong>.</li>
+                            <li><em>Daily Claims:</em> Entitled days are calculated automatically from completed Work Days and eligible Weekends/Public Holidays. Always click <strong>Save</strong> each time you update attendance statuses, remarks, or leave attachments (use <strong>Reset</strong> to clear the month's log if needed).</li>
+                            <li><em>Overtime Claims:</em> Choose the date (the day type and Malaysia Employment Act 1955 rate are detected automatically), select the requesting <strong>Approval Manager</strong> in <em>Request By</em>, enter your task description and time range, and click <strong>Save</strong>.</li>
+                            <li><em>Mileage Claims:</em> Select <em>Car</em> (RM 0.80/km), <em>Motorcycle</em> (RM 0.50/km), or <em>Public Transport</em> (actual fare), fill in From/To locations and purpose, attach official receipts for Parking, Toll (Car only), or Public Transport, and click <strong>Save</strong>.</li>
+                        </ul>
+                    </li>
                     <li><strong>Step 3 — Send for Approval / Print:</strong> Open the <em>To Approve/Print</em> tab, review the Claims Summary totals, and click <strong>Send for Approval/Print</strong>.</li>
-                    <li><strong>Step 4 — Submit Printed Copy &amp; Receipts:</strong> Print the generated form and submit it with your supporting documents to your Approval Manager. You can reprint anytime from <em>My Claims Profile</em>.</li>
-                    <li><strong>Step 5 — Amendments:</strong> Claims in <em>Pending for Submission</em> status can be edited or cancelled under <em>Edit Claims/ Cancellation</em>. Claims already sent for approval or verified cannot be edited.</li>
+                    <li><strong>Step 4 — Submit Printed Copy &amp; Receipts:</strong> Print the generated claim form and hand it in with your supporting receipts to your Approval Manager. You can view or reprint past claims anytime from <em>My Claims Profile</em>.</li>
+                    <li><strong>Step 5 — Edit, Cancel, or Re-apply:</strong> Draft claims in <em>Pending for Submission</em> status can be edited or cancelled under <em>Edit Claims/ Cancellation</em>. If a submitted claim is <em>Rejected</em>, check the rejection reason there and click <strong>Apply New Claim</strong>.</li>
                 </ol>
-                <p><strong>Important Policy Reminders:</strong></p>
-                <ul style="padding-left: 18px;">
-                    <li>Claims overdue more than 3 months are strictly not allowed to be sent for approval.</li>
-                    <li>Overtime calculations follow the Malaysia Employment Act 1955 (Non-shift Employee) and exclude rest time.</li>
+
+                <p style="margin-bottom: 4px;"><strong>Important Policy Reminders:</strong></p>
+                <ul style="padding-left: 18px; margin-top: 0;">
+                    <li>Claims more than <strong>3 months overdue</strong> cannot be submitted for approval.</li>
+                    <li>Overtime on a Normal Working Day must be outside regular working hours (9:00 AM – 6:00 PM) and excludes rest time. Overtime and Mileage cannot be claimed on dates marked as <em>Day Leave</em>, <em>Medical Leave</em>, or <em>Not Yet Started</em>.</li>
                 </ul>
             </div>
             <div class="modal-footer">

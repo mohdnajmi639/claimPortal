@@ -1,0 +1,48 @@
+# ============================================================================
+# MyInternClaim - Apache / Laragon Web Application Firewall & Hardening
+# ============================================================================
+
+Options -Indexes -MultiViews
+ServerSignature Off
+LimitRequestBody 1048576
+
+# 1. Restrict HTTP Methods Strictly to GET and HEAD
+<LimitExcept GET HEAD>
+    Require all denied
+</LimitExcept>
+
+# 2. Block Sensitive Files, Dotfiles, SQL Scripts & Internal Server Configs
+<FilesMatch "(^\.|^dev-server\.js$|^package(-lock)?\.json$|^vercel\.json$|^README\.md$|^_firewall\.js$|\.(sql|env|bak|swp|orig|log|sh|bat|cmd|ps1)$)">
+    Require all denied
+</FilesMatch>
+
+# 3. ModRewrite Web Application Firewall (WAF)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to internal directories (/supabase, /.git, /.vscode, /api/_*)
+    RewriteRule ^(?:supabase|\.git|\.vscode)(?:/|$) - [F,L,NC]
+    RewriteRule ^api/_ - [F,L,NC]
+
+    # Block automated vulnerability scanners & attack tools
+    RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|acunetix|nessus|nmap|masscan|zgrab|gobuster|dirbuster|wfuzz|ffuf|nuclei|havij|hydra|metasploit) [NC]
+    RewriteRule .* - [F,L]
+
+    # Block path traversal, null bytes, SQLi & XSS payloads in URI or Query String
+    RewriteCond %{THE_REQUEST} (%00|%2e%2e|%252e|\.\./|\.\.\\) [NC,OR]
+    RewriteCond %{QUERY_STRING} (<\s*script|javascript:|onerror=|onload=|union[\s+/%]+select|pg_sleep\(|benchmark\(|information_schema|/etc/passwd|win\.ini) [NC]
+    RewriteRule .* - [F,L]
+</IfModule>
+
+# 4. Strict HTTP Security Headers & Content Security Policy (CSP)
+<IfModule mod_headers.c>
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header always set X-Permitted-Cross-Domain-Policies "none"
+    Header always unset X-Powered-By
+</IfModule>

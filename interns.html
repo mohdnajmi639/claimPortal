@@ -23,9 +23,10 @@
                         <option value="FORMER">Former Interns</option>
                     </select>
                 </div>
-                <div style="display: flex; gap: 8px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button type="button" class="btn btn-primary" id="btnAddIntern" style="display: none;">+ Add Intern</button>
                     <button type="button" class="btn btn-primary" id="btnAddManager" style="display: none;">+ Add Manager</button>
+                    <button type="button" class="btn btn-primary" id="btnAddFinance" style="display: none;">+ Add Finance Staff</button>
                 </div>
             </div>
 
@@ -67,6 +68,27 @@
                         </thead>
                         <tbody id="managersTableBody">
                             <tr><td colspan="6" class="empty-row">Loading managers...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="financeSection" style="display: none; margin-top: 24px;">
+                <h3 style="margin: 0 0 10px 0; font-size: 15px; color: #1e3a5f;">Finance Staff</h3>
+                <div class="table-scroll">
+                    <table class="data-table striped-alt">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Staff ID</th>
+                                <th>Full Name</th>
+                                <th>Department Name</th>
+                                <th>Role</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="financeTableBody">
+                            <tr><td colspan="6" class="empty-row">Loading finance staff...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -147,7 +169,7 @@
         </div>
     </div>
 
-    <!-- Add / Edit Manager Modal (Finance Only) -->
+    <!-- Add / Edit Manager or Finance Staff Modal (Finance Only) -->
     <div class="modal-backdrop" id="managerFormModal">
         <div class="modal-dialog">
             <div class="modal-header">
@@ -156,6 +178,7 @@
             </div>
             <form id="managerManageForm">
                 <input type="hidden" id="editManagerId">
+                <input type="hidden" id="editStaffRole" value="manager">
                 <div class="modal-body">
                     <div class="form-grid-2">
                         <div class="form-field">
